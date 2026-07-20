@@ -5,6 +5,7 @@ import {Center} from '@astryxdesign/core/Center';
 import {Grid} from '@astryxdesign/core/Grid';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
+import {TextInput} from '@astryxdesign/core/TextInput';
 import {Switch} from '@astryxdesign/core/Switch';
 import {VStack} from '@astryxdesign/core/VStack';
 import {copy} from './copy';
@@ -90,11 +91,13 @@ export function App() {
   const roundStartedAt = useRef(0);
   const currentRoundSearchTime = useRef(0);
   const totalSearchTime = useRef(0);
+  const resumePhase = useRef<'playing' | 'celebrating' | 'finished'>('playing');
 
   const startGame = (nextArrangement: Arrangement) => {
     const nextMissingLetters = shuffle(alphabet).slice(0, 10);
     const firstMissingLetter = nextMissingLetters[0]!;
     setArrangement(nextArrangement);
+    resumePhase.current = 'playing';
     setMissingLetters(nextMissingLetters);
     setRoundIndex(0);
     setFailedAttempts(0);
@@ -126,6 +129,7 @@ export function App() {
         if (phase === 'playing') {
           currentRoundSearchTime.current += Date.now() - roundStartedAt.current;
         }
+        resumePhase.current = phase;
         setPhase('paused');
       }
     };
@@ -147,9 +151,13 @@ export function App() {
           setRoundIndex(nextRoundIndex);
           setGridLetters(createGrid(nextMissingLetter, arrangement));
           setFeedback('');
-          setPhase((currentPhase) =>
-            currentPhase === 'paused' ? 'paused' : 'playing',
-          );
+          setPhase((currentPhase) => {
+            if (currentPhase === 'paused') {
+              resumePhase.current = 'playing';
+              return 'paused';
+            }
+            return 'playing';
+          });
         } else {
           const finalSearchTime = totalSearchTime.current;
           const isEligible =
@@ -176,7 +184,13 @@ export function App() {
               return nextBestTimes;
             });
           }
-          setPhase('finished');
+          setPhase((currentPhase) => {
+            if (currentPhase === 'paused') {
+              resumePhase.current = 'finished';
+              return 'paused';
+            }
+            return 'finished';
+          });
         }
       }, 800);
     },
@@ -189,6 +203,14 @@ export function App() {
       roundIndex,
     ],
   );
+
+  const stopRoundClock = useCallback(() => {
+    const roundSearchTime =
+      currentRoundSearchTime.current + Date.now() - roundStartedAt.current;
+    currentRoundSearchTime.current = 0;
+    totalSearchTime.current += roundSearchTime;
+    setSearchTime(totalSearchTime.current);
+  }, []);
 
   const submitAnswer = useCallback(
     (letter: string) => {
@@ -203,11 +225,7 @@ export function App() {
         return;
       }
 
-      const roundSearchTime =
-        currentRoundSearchTime.current + Date.now() - roundStartedAt.current;
-      currentRoundSearchTime.current = 0;
-      totalSearchTime.current += roundSearchTime;
-      setSearchTime(totalSearchTime.current);
+      stopRoundClock();
       if (hasSensoryFeedback) playFeedback('correct');
       completeRound(copy.answer.correct(letter));
     },
@@ -218,12 +236,14 @@ export function App() {
       missingLetters,
       phase,
       roundIndex,
+      stopRoundClock,
     ],
   );
 
   const revealSolution = () => {
     const missingLetter = missingLetters[roundIndex];
     if (!missingLetter || phase !== 'playing') return;
+    stopRoundClock();
     setRevelations((count) => count + 1);
     completeRound(copy.answer.revealed(missingLetter), true);
   };
@@ -237,8 +257,10 @@ export function App() {
   };
 
   const resumeGame = () => {
-    roundStartedAt.current = Date.now();
-    setPhase('playing');
+    if (resumePhase.current === 'playing') {
+      roundStartedAt.current = Date.now();
+    }
+    setPhase(resumePhase.current);
   };
 
   const changeSensoryFeedback = (isEnabled: boolean) => {
@@ -384,30 +406,20 @@ export function App() {
                   className="reward-card"
                   role="status"
                 >
-                  <Text aria-hidden className="reward-letter" weight="bold">
+                  <Heading aria-hidden className="reward-letter" level={2}>
                     {missingLetters[roundIndex]}
-                  </Text>
+                  </Heading>
                 </Center>
               ) : null}
             </Center>
-            <VStack className="answer-field" gap={1} width="100%">
-              <label className="answer-label" htmlFor="missing-letter-answer">
-                {copy.answer.label}
-              </label>
-              <input
-                autoCapitalize="characters"
-                autoComplete="off"
-                className="answer-input"
-                id="missing-letter-answer"
-                inputMode="text"
-                maxLength={1}
-                onChange={(event) => handleAnswerChange(event.target.value)}
-                pattern="[A-Za-z]"
-                placeholder={copy.answer.placeholder}
-                spellCheck={false}
-                value=""
-              />
-            </VStack>
+            <TextInput
+              hasAutoFocus
+              label={copy.answer.label}
+              onChange={handleAnswerChange}
+              placeholder={copy.answer.placeholder}
+              size="lg"
+              value=""
+            />
             <Button
               isDisabled={isCelebrating}
               label={copy.answer.reveal}
@@ -429,7 +441,7 @@ export function App() {
               label={copy.arrangements.alphabetical}
               onClick={() => startGame('alphabetical')}
               size="lg"
-              variant="primary"
+              variant="secondary"
             />
             <Button
               label={copy.arrangements.mixed}

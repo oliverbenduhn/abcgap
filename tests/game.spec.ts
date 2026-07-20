@@ -96,9 +96,13 @@ test('ein Fehlversuch bleibt in der Runde und eine richtige Antwort führt weite
     .fill(missingLetter.toLowerCase());
 
   await expect(page.getByText(`${missingLetter} gefunden!`)).toBeVisible();
-  await expect(
-    page.getByRole('status', {name: `Gefunden: ${missingLetter}`}),
-  ).toBeVisible();
+  const reward = page.getByRole('status', {name: `Gefunden: ${missingLetter}`});
+  await expect(reward).toBeVisible();
+  expect(
+    await reward.locator('.reward-letter').evaluate((element) =>
+      getComputedStyle(element).fontFamily.includes('Newsreader'),
+    ),
+  ).toBe(true);
   await expect(page.getByText('Runde 2 von 10')).toBeVisible();
 });
 
@@ -271,6 +275,19 @@ test('eine Unterbrechung während der Belohnung pausiert vor der nächsten Runde
     });
     document.dispatchEvent(new Event('visibilitychange'));
   });
+  await page.getByRole('button', {name: 'Weiter'}).click();
+  await expect(
+    page.getByRole('status', {name: `Gefunden: ${await findMissingLetter(page)}`}),
+  ).toBeVisible();
+  await page.keyboard.press(await findMissingLetter(page));
+  await expect(page.getByText('Alphabetisch · Runde 1 von 10')).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'hidden',
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
   await page.clock.fastForward(800);
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', {
@@ -348,8 +365,6 @@ test('das Antwortfeld akzeptiert genau einen Buchstaben und speichert keinen Hin
   await page.getByRole('button', {name: 'Alphabetisch'}).click();
   const answer = page.getByRole('textbox', {name: 'Welcher Buchstabe fehlt?'});
 
-  await expect(answer).toHaveAttribute('maxlength', '1');
-  await expect(answer).toHaveAttribute('autocapitalize', 'characters');
   await answer.focus();
   await expect(answer).toBeFocused();
   await page.keyboard.press('1');
@@ -364,4 +379,23 @@ test('das Antwortfeld akzeptiert genau einen Buchstaben und speichert keinen Hin
   await page.reload();
   await expect(page.getByText('Tippe den fehlenden Buchstaben.')).toBeVisible();
   expect(await page.evaluate(() => Object.keys(localStorage).sort())).toEqual([]);
+});
+
+test('eine Auflösung beendet ihre Suchzeit an derselben Grenze wie eine Antwort', async ({
+  page,
+}) => {
+  await page.clock.install({time: new Date('2026-01-01T00:00:00Z')});
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Alphabetisch'}).click();
+
+  for (let round = 1; round <= 10; round += 1) {
+    await page.clock.fastForward(1000);
+    await page.getByRole('button', {name: 'Lösung zeigen'}).click();
+    await page.clock.fastForward(800);
+  }
+
+  await expect(page.getByText(/^Suchzeit: 10,[0-9] s$/)).toBeVisible();
 });

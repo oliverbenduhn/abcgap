@@ -39,7 +39,6 @@ body {
 
 .letter-card {
   align-items: center;
-  animation: deal-in var(--duration-medium) var(--ease-standard) both;
   background: var(--color-background-card);
   border: var(--border-width) solid var(--color-border-emphasized);
   border-radius: var(--radius-container);
@@ -72,31 +71,6 @@ body {
   font-size: var(--font-size-4xl);
 }
 
-.answer-field {
-  max-width: calc(var(--spacing-12) * 5);
-}
-
-.answer-label {
-  font-weight: var(--font-weight-bold);
-}
-
-.answer-input {
-  background: var(--color-background-surface);
-  border: var(--border-width) solid var(--color-border-emphasized);
-  border-radius: var(--radius-element);
-  box-sizing: border-box;
-  color: var(--color-text-primary);
-  font: inherit;
-  min-height: var(--size-element-lg);
-  padding: var(--spacing-2) var(--spacing-3);
-  width: 100%;
-}
-
-.answer-input:focus-visible {
-  outline: var(--border-width) solid var(--color-accent);
-  outline-offset: var(--spacing-1);
-}
-
 .arrangement-grid {
   max-width: calc(var(--spacing-12) * 8);
 }
@@ -116,18 +90,6 @@ body {
 
 .new-best {
   color: var(--color-accent);
-}
-
-@keyframes deal-in {
-  from {
-    opacity: 0;
-    transform: translateY(var(--spacing-2));
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(var(--spacing-0));
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
