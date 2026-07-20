@@ -1,0 +1,107 @@
+:root {
+  font-family: "Atkinson Hyperlegible Next Variable", sans-serif;
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-background-body);
+  margin: var(--spacing-0);
+}
+
+.game-shell {
+  background-image:
+    radial-gradient(circle at top, var(--color-accent-muted), transparent 42%),
+    linear-gradient(var(--color-background-body), var(--color-background-body));
+}
+
+.game-stage {
+  margin-inline: auto;
+  max-width: calc(var(--spacing-12) * 12);
+}
+
+.game-stage > h1 {
+  color: var(--color-accent);
+  font-family: "Newsreader Variable", serif;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+
+.game-stage.is-active > h1 {
+  font-size: var(--font-size-2xl);
+}
+
+.first-hint {
+  color: var(--color-text-primary);
+}
+
+.letter-grid {
+  aspect-ratio: 1;
+  max-width: calc(var(--spacing-12) * 10);
+}
+
+.letter-card {
+  align-items: center;
+  animation: deal-in var(--duration-medium) var(--ease-standard) both;
+  background: var(--color-background-card);
+  border-color: var(--color-border-emphasized);
+  display: flex;
+  justify-content: center;
+  min-width: var(--spacing-0);
+  box-shadow: var(--shadow-low);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.letter {
+  font-family: "Atkinson Hyperlegible Next Variable", sans-serif;
+  font-size: clamp(var(--spacing-6), 7vw, var(--spacing-10));
+  line-height: 1;
+}
+
+.arrangement-grid {
+  max-width: calc(var(--spacing-12) * 8);
+}
+
+.arrangement-grid button {
+  min-height: calc(var(--spacing-12) * 2);
+}
+
+.feedback {
+  color: var(--color-error);
+}
+
+.feedback.is-success {
+  color: var(--color-success);
+  font-family: "Newsreader Variable", serif;
+  font-size: var(--font-size-2xl);
+}
+
+.new-best {
+  color: var(--color-accent);
+}
+
+@keyframes deal-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--spacing-2)) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(var(--spacing-0)) scale(1);
+  }
+}
+
+@media (hover: hover) {
+  .letter-card:hover {
+    box-shadow: var(--shadow-med);
+    transform: translateY(calc(var(--spacing-0-5) * -1));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .letter-card,
+  .feedback {
+    animation: none;
+    transition: none;
+  }
+}
