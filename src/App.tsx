@@ -1,11 +1,10 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {AppShell} from '@astryxdesign/core/AppShell';
 import {Button} from '@astryxdesign/core/Button';
-import {Card} from '@astryxdesign/core/Card';
+import {Center} from '@astryxdesign/core/Center';
 import {Grid} from '@astryxdesign/core/Grid';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
-import {TextInput} from '@astryxdesign/core/TextInput';
 import {Switch} from '@astryxdesign/core/Switch';
 import {VStack} from '@astryxdesign/core/VStack';
 import {copy} from './copy';
@@ -13,10 +12,10 @@ import {copy} from './copy';
 const alphabet = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 type Arrangement = 'alphabetical' | 'mixed';
 type BestTimes = Partial<Record<Arrangement, number>>;
+type GamePhase = 'selection' | 'playing' | 'celebrating' | 'paused' | 'finished';
 
 const bestTimesStorageKey = 'einer-fehlt:best-times';
 const sensoryStorageKey = 'einer-fehlt:sensory-feedback';
-const hintStorageKey = 'einer-fehlt:hint-seen';
 
 function loadBestTimes(): BestTimes {
   try {
@@ -77,22 +76,17 @@ export function App() {
   const [roundIndex, setRoundIndex] = useState(0);
   const [gridLetters, setGridLetters] = useState<string[]>();
   const [feedback, setFeedback] = useState('');
-  const [isCelebrating, setIsCelebrating] = useState(false);
-  const [answer, setAnswer] = useState('');
+  const [phase, setPhase] = useState<GamePhase>('selection');
   const [failedAttempts, setFailedAttempts] = useState(0);
   const [revelations, setRevelations] = useState(0);
-  const [isFinished, setIsFinished] = useState(false);
   const [searchTime, setSearchTime] = useState(0);
   const [bestTimes, setBestTimes] = useState<BestTimes>(loadBestTimes);
   const [isNewBest, setIsNewBest] = useState(false);
   const [isRecordEligible, setIsRecordEligible] = useState(true);
-  const [isPaused, setIsPaused] = useState(false);
   const [hasSensoryFeedback, setHasSensoryFeedback] = useState(
     () => localStorage.getItem(sensoryStorageKey) !== 'false',
   );
-  const [hasSeenHint, setHasSeenHint] = useState(
-    () => localStorage.getItem(hintStorageKey) === 'true',
-  );
+  const [hasSeenHint, setHasSeenHint] = useState(false);
   const roundStartedAt = useRef(0);
   const currentRoundSearchTime = useRef(0);
   const totalSearchTime = useRef(0);
@@ -105,48 +99,46 @@ export function App() {
     setRoundIndex(0);
     setFailedAttempts(0);
     setRevelations(0);
-    setIsFinished(false);
+    setPhase('playing');
     setIsNewBest(false);
     setIsRecordEligible(true);
-    setIsPaused(false);
     setSearchTime(0);
     currentRoundSearchTime.current = 0;
     totalSearchTime.current = 0;
     setFeedback('');
     setHasSeenHint(true);
-    localStorage.setItem(hintStorageKey, 'true');
     setGridLetters(createGrid(firstMissingLetter, nextArrangement));
   };
 
   useEffect(() => {
-    if (gridLetters && !isCelebrating && !isFinished && !isPaused) {
+    if (gridLetters && phase === 'playing') {
       roundStartedAt.current = Date.now();
     }
-  }, [gridLetters, isCelebrating, isFinished, isPaused, roundIndex]);
+  }, [gridLetters, phase, roundIndex]);
 
   useEffect(() => {
     const pauseWhenHidden = () => {
       if (
         document.visibilityState === 'hidden' &&
         gridLetters &&
-        !isCelebrating &&
-        !isFinished &&
-        !isPaused
+        (phase === 'playing' || phase === 'celebrating')
       ) {
-        currentRoundSearchTime.current += Date.now() - roundStartedAt.current;
-        setIsPaused(true);
+        if (phase === 'playing') {
+          currentRoundSearchTime.current += Date.now() - roundStartedAt.current;
+        }
+        setPhase('paused');
       }
     };
     document.addEventListener('visibilitychange', pauseWhenHidden);
     return () =>
       document.removeEventListener('visibilitychange', pauseWhenHidden);
-  }, [gridLetters, isCelebrating, isFinished, isPaused]);
+  }, [gridLetters, phase]);
 
   const completeRound = useCallback(
     (message: string, currentRoundWasRevealed = false) => {
       if (!arrangement) return;
       setFeedback(message);
-      setIsCelebrating(true);
+      setPhase('celebrating');
       window.setTimeout(() => {
         const nextRoundIndex = roundIndex + 1;
         const nextMissingLetter = missingLetters[nextRoundIndex];
@@ -155,7 +147,9 @@ export function App() {
           setRoundIndex(nextRoundIndex);
           setGridLetters(createGrid(nextMissingLetter, arrangement));
           setFeedback('');
-          setIsCelebrating(false);
+          setPhase((currentPhase) =>
+            currentPhase === 'paused' ? 'paused' : 'playing',
+          );
         } else {
           const finalSearchTime = totalSearchTime.current;
           const isEligible =
@@ -182,8 +176,7 @@ export function App() {
               return nextBestTimes;
             });
           }
-          setIsCelebrating(false);
-          setIsFinished(true);
+          setPhase('finished');
         }
       }, 800);
     },
@@ -199,7 +192,7 @@ export function App() {
 
   const submitAnswer = useCallback(
     (letter: string) => {
-      if (!arrangement || isCelebrating || isFinished || isPaused) return;
+      if (!arrangement || phase !== 'playing') return;
       const missingLetter = missingLetters[roundIndex];
       if (!missingLetter) return;
 
@@ -221,18 +214,16 @@ export function App() {
     [
       arrangement,
       completeRound,
-      isCelebrating,
-      isFinished,
-      isPaused,
       hasSensoryFeedback,
       missingLetters,
+      phase,
       roundIndex,
     ],
   );
 
   const revealSolution = () => {
     const missingLetter = missingLetters[roundIndex];
-    if (!missingLetter || isCelebrating || isPaused) return;
+    if (!missingLetter || phase !== 'playing') return;
     setRevelations((count) => count + 1);
     completeRound(copy.answer.revealed(missingLetter), true);
   };
@@ -241,13 +232,13 @@ export function App() {
     setArrangement(undefined);
     setGridLetters(undefined);
     setMissingLetters([]);
-    setIsFinished(false);
+    setPhase('selection');
     setFeedback('');
   };
 
   const resumeGame = () => {
     roundStartedAt.current = Date.now();
-    setIsPaused(false);
+    setPhase('playing');
   };
 
   const changeSensoryFeedback = (isEnabled: boolean) => {
@@ -259,17 +250,24 @@ export function App() {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement) return;
       const letter = event.key.toUpperCase();
-      if (/^[A-Z]$/.test(letter)) submitAnswer(letter);
+      if (/^[A-Z]$/.test(letter)) {
+        event.preventDefault();
+        submitAnswer(letter);
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [submitAnswer]);
 
   const handleAnswerChange = (value: string) => {
-    const letter = value.toUpperCase().match(/[A-Z]/)?.[0];
-    setAnswer('');
-    if (letter) submitAnswer(letter);
+    const letter = value.trim().toUpperCase();
+    if (/^[A-Z]$/.test(letter)) submitAnswer(letter);
   };
+
+  const arrangementLabel = arrangement
+    ? copy.arrangements[arrangement]
+    : '';
+  const isCelebrating = phase === 'celebrating';
 
   return (
     <AppShell
@@ -304,7 +302,7 @@ export function App() {
           onChange={changeSensoryFeedback}
           value={hasSensoryFeedback}
         />
-        {isPaused ? (
+        {phase === 'paused' ? (
           <VStack gap={4} hAlign="center" aria-live="assertive">
             <Heading level={2} justify="center">
               {copy.pause.title}
@@ -319,7 +317,7 @@ export function App() {
               variant="primary"
             />
           </VStack>
-        ) : isFinished ? (
+        ) : phase === 'finished' ? (
           <VStack gap={4} hAlign="center" aria-live="polite">
             <Heading level={2} justify="center">
               {copy.result.title}
@@ -359,36 +357,57 @@ export function App() {
         ) : gridLetters ? (
           <VStack gap={3} hAlign="center" width="100%">
             <Text type="label" weight="bold" aria-live="polite">
-              {copy.round(roundIndex + 1)}
+              {copy.round(arrangementLabel, roundIndex + 1)}
             </Text>
-            <Grid
-              aria-label={copy.gridLabel}
-              className="letter-grid"
-              columns={5}
-              gap={2}
-              role="list"
-              width="100%"
-            >
-              {gridLetters.map((letter) => (
-                <Card
-                  className="letter-card"
-                  key={letter}
-                  padding={0}
-                  role="listitem"
+            <Center className="grid-frame" width="100%">
+              <Grid
+                aria-label={copy.gridLabel}
+                className={
+                  isCelebrating ? 'letter-grid is-celebrating' : 'letter-grid'
+                }
+                columns={5}
+                gap={2}
+                role="list"
+                width="100%"
+              >
+                {gridLetters.map((letter) => (
+                  <Center className="letter-card" key={letter} role="listitem">
+                    <Text className="letter" weight="bold">
+                      {letter}
+                    </Text>
+                  </Center>
+                ))}
+              </Grid>
+              {isCelebrating ? (
+                <Center
+                  aria-label={copy.answer.reward(missingLetters[roundIndex]!)}
+                  className="reward-card"
+                  role="status"
                 >
-                  <Text className="letter" weight="bold">
-                    {letter}
+                  <Text aria-hidden className="reward-letter" weight="bold">
+                    {missingLetters[roundIndex]}
                   </Text>
-                </Card>
-              ))}
-            </Grid>
-            <TextInput
-              label={copy.answer.label}
-              onChange={handleAnswerChange}
-              placeholder={copy.answer.placeholder}
-              size="lg"
-              value={answer}
-            />
+                </Center>
+              ) : null}
+            </Center>
+            <VStack className="answer-field" gap={1} width="100%">
+              <label className="answer-label" htmlFor="missing-letter-answer">
+                {copy.answer.label}
+              </label>
+              <input
+                autoCapitalize="characters"
+                autoComplete="off"
+                className="answer-input"
+                id="missing-letter-answer"
+                inputMode="text"
+                maxLength={1}
+                onChange={(event) => handleAnswerChange(event.target.value)}
+                pattern="[A-Za-z]"
+                placeholder={copy.answer.placeholder}
+                spellCheck={false}
+                value=""
+              />
+            </VStack>
             <Button
               isDisabled={isCelebrating}
               label={copy.answer.reveal}
@@ -397,7 +416,7 @@ export function App() {
               variant="ghost"
             />
             <Text
-              aria-live="assertive"
+              aria-live={isCelebrating ? 'off' : 'assertive'}
               className={isCelebrating ? 'feedback is-success' : 'feedback'}
               weight="bold"
             >

@@ -48,5 +48,5 @@ Die Zeit, in der ein vollständig sichtbares Raster aktiv nach seinem fehlenden 
 _Vermeiden_: Spielzeit, Stoppuhr, Timer
 
 **Auflösung**:
-Das Anzeigen des fehlenden Buchstabens ohne richtige Antwort. Eine Partie mit Auflösung ist nicht rekordfähig.
+Das Anzeigen des fehlenden Buchstabens ohne richtige Antwort. Die sichtbare Aktion heißt „Lösung zeigen“; eine Partie mit Auflösung ist nicht rekordfähig.
 _Vermeiden_: Aufgabe, Überspringen, Tipp

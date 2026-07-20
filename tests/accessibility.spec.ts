@@ -31,3 +31,21 @@ test('die mobile Spieloberfläche ist responsiv und barrierefrei', async ({
     ),
   ).toEqual([]);
 });
+
+test('das Raster bleibt auch auf einem Desktop vollständig bedienbar', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1280, height: 800});
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Alphabetisch'}).click();
+
+  await expect(
+    page.getByRole('list', {name: 'Buchstabenraster'}),
+  ).toBeInViewport();
+  await expect(
+    page.getByRole('textbox', {name: 'Welcher Buchstabe fehlt?'}),
+  ).toBeInViewport();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(1280);
+});

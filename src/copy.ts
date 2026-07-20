@@ -22,7 +22,8 @@ export const copy = {
     repeat: 'Wiederholen',
     switchArrangement: 'Anordnung wechseln',
   },
-  round: (current: number) => `Runde ${current} von 10`,
+  round: (arrangement: string, current: number) =>
+    `${arrangement} · Runde ${current} von 10`,
   gridLabel: 'Buchstabenraster',
   answer: {
     label: 'Welcher Buchstabe fehlt?',
@@ -31,6 +32,7 @@ export const copy = {
     wrong: (letter: string) => `${letter} ist da.`,
     correct: (letter: string) => `${letter} gefunden!`,
     revealed: (letter: string) => `${letter} hat gefehlt.`,
+    reward: (letter: string) => `Gefunden: ${letter}`,
   },
   bestTime: (arrangement: string, time: string) =>
     `Bestzeit ${arrangement}: ${time}`,

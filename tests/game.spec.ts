@@ -20,7 +20,12 @@ test('eine Person kann die alphabetische Anordnung beginnen', async ({page}) => 
 
   const raster = page.getByRole('list', {name: 'Buchstabenraster'});
   await expect(raster.getByRole('listitem')).toHaveCount(25);
-  await expect(page.getByText('Runde 1 von 10')).toBeVisible();
+  const letters = await raster.getByRole('listitem').allTextContents();
+  const missingLetter = alphabet.find((letter) => !letters.includes(letter));
+  expect(letters).toEqual(
+    alphabet.filter((letter) => letter !== missingLetter),
+  );
+  await expect(page.getByText('Alphabetisch · Runde 1 von 10')).toBeVisible();
 });
 
 test('eine Person kann die gemischte Anordnung beginnen', async ({page}) => {
@@ -35,7 +40,8 @@ test('eine Person kann die gemischte Anordnung beginnen', async ({page}) => {
     .getByRole('list', {name: 'Buchstabenraster'})
     .getByRole('listitem');
   await expect(cards).toHaveCount(25);
-  expect(await cards.allTextContents()).not.toEqual([
+  const firstRoundLetters = await cards.allTextContents();
+  expect(firstRoundLetters).not.toEqual([
     'B',
     'C',
     'D',
@@ -62,6 +68,9 @@ test('eine Person kann die gemischte Anordnung beginnen', async ({page}) => {
     'Y',
     'Z',
   ]);
+  await page.keyboard.press(await findMissingLetter(page));
+  await expect(page.getByText('Gemischt · Runde 2 von 10')).toBeVisible();
+  expect(await cards.allTextContents()).not.toEqual(firstRoundLetters);
 });
 
 test('ein Fehlversuch bleibt in der Runde und eine richtige Antwort führt weiter', async ({
@@ -77,7 +86,9 @@ test('ein Fehlversuch bleibt in der Runde und eine richtige Antwort führt weite
 
   await page.keyboard.press(wrongLetter);
 
-  await expect(page.getByText(`${wrongLetter} ist da.`)).toBeVisible();
+  const wrongFeedback = page.getByText(`${wrongLetter} ist da.`);
+  await expect(wrongFeedback).toBeVisible();
+  await expect(wrongFeedback).toHaveAttribute('aria-live', 'assertive');
   await expect(page.getByText('Runde 1 von 10')).toBeVisible();
 
   await page
@@ -85,6 +96,9 @@ test('ein Fehlversuch bleibt in der Runde und eine richtige Antwort führt weite
     .fill(missingLetter.toLowerCase());
 
   await expect(page.getByText(`${missingLetter} gefunden!`)).toBeVisible();
+  await expect(
+    page.getByRole('status', {name: `Gefunden: ${missingLetter}`}),
+  ).toBeVisible();
   await expect(page.getByText('Runde 2 von 10')).toBeVisible();
 });
 
@@ -126,6 +140,8 @@ test('eine Partie verwendet zehn unterschiedliche Buchstaben und zeigt ihr Ergeb
   await expect(page.getByText('Auflösungen: 0')).toBeVisible();
   await page.keyboard.press(visibleLetterFromLastRound);
   await expect(page.getByText('Fehlversuche: 0')).toBeVisible();
+  await page.getByRole('button', {name: 'Wiederholen'}).click();
+  await expect(page.getByText('Alphabetisch · Runde 1 von 10')).toBeVisible();
 });
 
 test('eine Person kann die Auflösung zeigen und danach weiterspielen', async ({
@@ -238,6 +254,37 @@ test('eine Unterbrechung verdeckt das Raster und zählt nicht zur Suchzeit', asy
   await expect(page.getByText(/^Suchzeit: 2,[0-9] s$/)).toBeVisible();
 });
 
+test('eine Unterbrechung während der Belohnung pausiert vor der nächsten Runde', async ({
+  page,
+}) => {
+  await page.clock.install({time: new Date('2026-01-01T00:00:00Z')});
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Alphabetisch'}).click();
+  await page.keyboard.press(await findMissingLetter(page));
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'hidden',
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.clock.fastForward(800);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: 'visible',
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+
+  await expect(page.getByRole('heading', {name: 'Pausiert'})).toBeVisible();
+  await page.getByRole('button', {name: 'Weiter'}).click();
+  await expect(page.getByText('Alphabetisch · Runde 2 von 10')).toBeVisible();
+});
+
 test('sensorisches Feedback ist steuerbar und bleibt lokal gespeichert', async ({
   page,
 }) => {
@@ -289,4 +336,32 @@ test('Bestzeiten werden für beide Anordnungen getrennt angezeigt', async ({
 
   await expect(page.getByText('Bestzeit Alphabetisch: 1,0 s')).toBeVisible();
   await expect(page.getByText('Bestzeit Gemischt: 2,0 s')).toBeVisible();
+});
+
+test('das Antwortfeld akzeptiert genau einen Buchstaben und speichert keinen Hinweisstatus', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Alphabetisch'}).click();
+  const answer = page.getByRole('textbox', {name: 'Welcher Buchstabe fehlt?'});
+
+  await expect(answer).toHaveAttribute('maxlength', '1');
+  await expect(answer).toHaveAttribute('autocapitalize', 'characters');
+  await answer.focus();
+  await expect(answer).toBeFocused();
+  await page.keyboard.press('1');
+  await expect(page.getByText('Alphabetisch · Runde 1 von 10')).toBeVisible();
+  await answer.evaluate((input: HTMLInputElement) => {
+    input.value = 'AB';
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+  });
+  await expect(page.getByText('A ist da.')).not.toBeVisible();
+  await expect(page.getByText('Alphabetisch · Runde 1 von 10')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText('Tippe den fehlenden Buchstaben.')).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage).sort())).toEqual([]);
 });
