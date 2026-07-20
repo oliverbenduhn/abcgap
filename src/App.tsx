@@ -4,6 +4,8 @@ import {Button} from '@astryxdesign/core/Button';
 import {Center} from '@astryxdesign/core/Center';
 import {Grid} from '@astryxdesign/core/Grid';
 import {Heading} from '@astryxdesign/core/Heading';
+import {HStack} from '@astryxdesign/core/HStack';
+import {Link} from '@astryxdesign/core/Link';
 import {Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Switch} from '@astryxdesign/core/Switch';
@@ -472,6 +474,24 @@ export function App() {
             ) : null}
           </VStack>
         ) : null}
+        <HStack as="footer" gap={4} hAlign="center" paddingBlock={1}>
+          <Link
+            hasUnderline
+            href={copy.legal.imprint.href}
+            isExternalLink
+            newTabLabel={copy.legal.newTabLabel}
+          >
+            {copy.legal.imprint.label}
+          </Link>
+          <Link
+            hasUnderline
+            href={copy.legal.privacy.href}
+            isExternalLink
+            newTabLabel={copy.legal.newTabLabel}
+          >
+            {copy.legal.privacy.label}
+          </Link>
+        </HStack>
       </VStack>
     </AppShell>
   );

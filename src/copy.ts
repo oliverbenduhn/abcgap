@@ -3,6 +3,17 @@ export const copy = {
   introduction: '25 Buchstaben sind da. Einer fehlt.',
   firstHint: 'Tippe den fehlenden Buchstaben.',
   sensoryFeedback: 'Klang und Haptik',
+  legal: {
+    imprint: {
+      label: 'Impressum',
+      href: 'https://legal.benduhn.de/impressum/',
+    },
+    privacy: {
+      label: 'Datenschutzhinweise',
+      href: 'https://legal.benduhn.de/datenschutz/',
+    },
+    newTabLabel: '(öffnet in neuem Tab)',
+  },
   arrangements: {
     alphabetical: 'Alphabetisch',
     mixed: 'Gemischt',

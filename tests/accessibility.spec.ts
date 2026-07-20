@@ -1,6 +1,25 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test} from '@playwright/test';
 
+test('Impressum und Datenschutz sind dauerhaft extern verlinkt', async ({
+  page,
+}) => {
+  await page.goto('/');
+
+  await expect(page.getByRole('link', {name: /Impressum/})).toHaveAttribute(
+    'href',
+    'https://legal.benduhn.de/impressum/',
+  );
+  await expect(page.getByRole('link', {name: /Datenschutz/})).toHaveAttribute(
+    'href',
+    'https://legal.benduhn.de/datenschutz/',
+  );
+
+  await page.getByRole('button', {name: 'Alphabetisch'}).click();
+  await expect(page.getByRole('link', {name: /Impressum/})).toBeVisible();
+  await expect(page.getByRole('link', {name: /Datenschutz/})).toBeVisible();
+});
+
 test('die mobile Spieloberfläche ist responsiv und barrierefrei', async ({
   page,
 }) => {
