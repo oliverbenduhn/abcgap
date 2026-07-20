@@ -1,0 +1,42 @@
+[Unit]
+Description=Einer fehlt web game
+After=network.target
+ConditionPathExists=/home/oliver/abcgap/dist/index.html
+
+[Service]
+Type=simple
+User=oliver
+Group=oliver
+RuntimeDirectory=abcgap
+WorkingDirectory=/home/oliver/abcgap
+ExecStartPre=/usr/sbin/nginx -t -c /home/oliver/abcgap/deploy/nginx.conf
+ExecStart=/usr/sbin/nginx -c /home/oliver/abcgap/deploy/nginx.conf -g "daemon off;"
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=2s
+
+NoNewPrivileges=true
+CapabilityBoundingSet=
+LockPersonality=true
+MemoryDenyWriteExecute=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHome=read-only
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectProc=invisible
+ProtectSystem=strict
+ProcSubset=pid
+RemoveIPC=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
