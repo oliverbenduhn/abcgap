@@ -31,3 +31,28 @@ MORE CLI:
   swizzle <Name>     eject component source for deep customization
   upgrade --apply    run after any @astryxdesign/core bump
 <!-- ASTRYX:END -->
+
+## Project: Einer fehlt.
+
+Client-only React 19 + TypeScript + Vite PWA game (German ABC letter-search, see `SPEC.md` for product spec, `CONTEXT.md` for domain glossary, `docs/ARCHITECTURE.md` for technical architecture). No backend, no router, no state library — everything lives in `src/App.tsx`.
+
+**Domain terms — use these exact German words in code, comments, and copy, never synonyms:**
+Alphabet, Anordnung (alphabetisch/gemischt), Raster, fehlender Buchstabe, Antwort, Runde, Partie, Fehlversuch, Suchzeit, Auflösung, Bestzeit. Full definitions and forbidden synonyms in `CONTEXT.md`.
+
+**Conventions:**
+- All user-facing strings live in `src/copy.ts` — never inline a German string literal in `App.tsx` or elsewhere. This is what lets a future translation happen without touching component structure.
+- Game state is a single `GamePhase` enum (`selection | playing | celebrating | paused | finished`) driving one component tree — do not introduce a second source of truth (e.g. a router, a separate reducer store) for phase transitions.
+- Search-time accumulation uses refs (`roundStartedAt`, `currentRoundSearchTime`, `totalSearchTime`), not state, specifically to avoid re-rendering on a ticking clock. Follow this pattern for any other high-frequency value.
+- `localStorage` is the only persistence layer, with exactly two keys (`einer-fehlt:best-times`, `einer-fehlt:sensory-feedback`) — see `docs/ARCHITECTURE.md`. Don't add new persisted keys without updating that doc.
+- Pause is only ever triggered by `document.visibilitychange`, never by a manual "pause" affordance — this is a deliberate product decision (SPEC.md), not an oversight to "fix".
+
+**Testing:**
+- Tests are Playwright-only, driven through accessible roles/names/visible state against the real rendered app — never snapshot markup or reach into component internals, hooks, or reducers. Clock and randomness are controlled at the app boundary so time- and letter-arrangement-dependent tests stay deterministic.
+- `tests/game.spec.ts` (gameplay), `tests/accessibility.spec.ts` (a11y), `tests/pwa.spec.ts` (production-build-only: manifest, service worker, offline).
+
+**Anti-patterns for this project:**
+- No `<div>` or raw CSS layout (see ASTRYX rules above) — this applies doubly here since the whole UI is one file.
+- No new persisted game state (history, streaks, stats) — explicitly out of scope per `SPEC.md`.
+- No artificial penalty time on a failed attempt (Fehlversuch) — search time only ever reflects real elapsed time.
+- No resuming a game across a reload or full navigation away — a stale in-memory game state is intentionally discarded, not a bug.
+- No dark mode / alternate color schemes, no additional UI languages — both explicitly out of scope for v1.

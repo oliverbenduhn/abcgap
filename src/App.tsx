@@ -42,6 +42,7 @@ function playFeedback(kind: 'correct' | 'error') {
     const gain = audioContext.createGain();
     oscillator.type = 'sine';
     oscillator.frequency.value = kind === 'correct' ? 520 : 180;
+    // Exponential ramp up/down instead of a hard on/off avoids an audible click.
     gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.08, audioContext.currentTime + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.14);
@@ -90,6 +91,7 @@ export function App() {
     () => localStorage.getItem(sensoryStorageKey) !== 'false',
   );
   const [hasSeenHint, setHasSeenHint] = useState(false);
+  // Refs, not state: search time accumulates every round without needing a re-render.
   const roundStartedAt = useRef(0);
   const currentRoundSearchTime = useRef(0);
   const totalSearchTime = useRef(0);
@@ -129,6 +131,7 @@ export function App() {
         (phase === 'playing' || phase === 'celebrating')
       ) {
         if (phase === 'playing') {
+          // Freeze the round's elapsed time now so the paused/hidden interval isn't counted.
           currentRoundSearchTime.current += Date.now() - roundStartedAt.current;
         }
         resumePhase.current = phase;
@@ -145,6 +148,7 @@ export function App() {
       if (!arrangement) return;
       setFeedback(message);
       setPhase('celebrating');
+      // ~0.8s reward moment before auto-advancing (SPEC.md); excluded from search time.
       window.setTimeout(() => {
         const nextRoundIndex = roundIndex + 1;
         const nextMissingLetter = missingLetters[nextRoundIndex];
