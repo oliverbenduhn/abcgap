@@ -106,6 +106,44 @@ test('ein Fehlversuch bleibt in der Runde und eine richtige Antwort führt weite
   await expect(page.getByText('Runde 2 von 10')).toBeVisible();
 });
 
+test('das Antwortfeld erhält nach dem automatischen Rundenwechsel wieder Fokus', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Alphabetisch'}).click();
+
+  const answer = page.getByRole('textbox', {name: 'Welcher Buchstabe fehlt?'});
+  await page.keyboard.press(await findMissingLetter(page));
+  await expect(page.getByText('Alphabetisch · Runde 2 von 10')).toBeVisible();
+  await expect(answer).toBeFocused();
+});
+
+test('sensorisches Feedback bleibt optional, wenn Audio nicht verfügbar ist', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'AudioContext', {
+      configurable: true,
+      value: class {
+        constructor() {
+          throw new Error('Audio unavailable');
+        }
+      },
+    });
+    Math.random = () => 0;
+  });
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Alphabetisch'}).click();
+  const missingLetter = await findMissingLetter(page);
+  const wrongLetter = missingLetter === 'A' ? 'B' : 'A';
+
+  await page.keyboard.press(wrongLetter);
+  await expect(page.getByText(`${wrongLetter} ist da.`)).toBeVisible();
+});
+
 test('eine Partie verwendet zehn unterschiedliche Buchstaben und zeigt ihr Ergebnis', async ({
   page,
 }) => {
@@ -213,6 +251,32 @@ test('eine Partie mit Fehlversuch ist nicht rekordfähig und kann gewechselt wer
   await expect(page.getByText('Neue Bestzeit!')).not.toBeVisible();
   await page.getByRole('button', {name: 'Anordnung wechseln'}).click();
   await expect(page.getByRole('button', {name: 'Gemischt'})).toBeVisible();
+});
+
+test('ein Wechsel der Anordnung setzt den Spielstatus zurück', async ({
+  page,
+}) => {
+  await page.clock.install({time: new Date('2026-01-01T00:00:00Z')});
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await page.goto('/');
+  await page.getByRole('button', {name: 'Alphabetisch'}).click();
+  await page.keyboard.press(await findMissingLetter(page));
+  await page.clock.fastForward(800);
+
+  for (let round = 2; round <= 10; round += 1) {
+    await page.keyboard.press(await findMissingLetter(page));
+    await page.clock.fastForward(800);
+  }
+  await expect(page.getByText('Fehlversuche: 0')).toBeVisible();
+  await expect(page.getByText('Auflösungen: 0')).toBeVisible();
+  await page.getByRole('button', {name: 'Anordnung wechseln'}).click();
+  await page.getByRole('button', {name: 'Gemischt'}).click();
+
+  await page.keyboard.press(await findMissingLetter(page));
+  await page.clock.fastForward(800);
+  await expect(page.getByText('Gemischt · Runde 2 von 10')).toBeVisible();
 });
 
 test('eine Unterbrechung verdeckt das Raster und zählt nicht zur Suchzeit', async ({

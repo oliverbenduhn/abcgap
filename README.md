@@ -40,6 +40,9 @@ npm run typecheck
 npm run build         # tsc -b && vite build → dist/
 npm run preview        # Build lokal unter Vite-Preview-Server ansehen
 
+# Theme-Artefakte nach Änderungen an neutralTheme.ts neu erzeugen
+npm run theme:build
+
 # Tests (Playwright, benötigt vorher `npx playwright install`)
 npm run test          # App- + PWA-Tests
 npm run test:app        # nur Funktions-/Accessibility-Akzeptanztests

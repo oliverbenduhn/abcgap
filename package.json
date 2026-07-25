@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "theme:build": "astryx theme build src/theme/neutralTheme.ts --out src/theme/einer-fehlt.theme.css",
     "typecheck": "tsc -b --pretty false",
     "test": "playwright test && playwright test --config=playwright.pwa.config.ts",
     "test:app": "playwright test",
@@ -14,15 +15,15 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@astryxdesign/cli": "^0.1.6",
     "@astryxdesign/core": "^0.1.6",
-    "@astryxdesign/theme-neutral": "^0.1.6",
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.0",
     "@fontsource-variable/newsreader": "^5.3.0",
+    "lucide-react": "^1.26.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "0.1.6",
     "@axe-core/playwright": "^4.12.1",
     "@playwright/test": "^1.61.1",
     "@types/node": "^24.13.3",

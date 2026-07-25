@@ -10,7 +10,7 @@ import {Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Switch} from '@astryxdesign/core/Switch';
 import {VStack} from '@astryxdesign/core/VStack';
-import {copy} from './copy';
+import {copy, ROUNDS_PER_GAME} from './copy';
 
 const alphabet = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 type Arrangement = 'alphabetical' | 'mixed';
@@ -19,6 +19,7 @@ type GamePhase = 'selection' | 'playing' | 'celebrating' | 'paused' | 'finished'
 
 const bestTimesStorageKey = 'einer-fehlt:best-times';
 const sensoryStorageKey = 'einer-fehlt:sensory-feedback';
+let audioContext: AudioContext | undefined;
 
 function loadBestTimes(): BestTimes {
   try {
@@ -37,7 +38,7 @@ function formatTime(milliseconds: number) {
 
 function playFeedback(kind: 'correct' | 'error') {
   try {
-    const audioContext = new AudioContext();
+    audioContext ??= new AudioContext();
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
     oscillator.type = 'sine';
@@ -50,11 +51,14 @@ function playFeedback(kind: 'correct' | 'error') {
     gain.connect(audioContext.destination);
     oscillator.start();
     oscillator.stop(audioContext.currentTime + 0.15);
-    oscillator.addEventListener('ended', () => void audioContext.close());
   } catch {
     // Audio feedback is progressive enhancement.
   }
-  navigator.vibrate?.(kind === 'error' ? 40 : [20, 30, 20]);
+  try {
+    navigator.vibrate?.(kind === 'error' ? 40 : [20, 30, 20]);
+  } catch {
+    // Haptic feedback is progressive enhancement.
+  }
 }
 
 function shuffle(letters: string[]) {
@@ -98,7 +102,7 @@ export function App() {
   const resumePhase = useRef<'playing' | 'celebrating' | 'finished'>('playing');
 
   const startGame = (nextArrangement: Arrangement) => {
-    const nextMissingLetters = shuffle(alphabet).slice(0, 10);
+    const nextMissingLetters = shuffle(alphabet).slice(0, ROUNDS_PER_GAME);
     const firstMissingLetter = nextMissingLetters[0]!;
     setArrangement(nextArrangement);
     resumePhase.current = 'playing';
@@ -372,7 +376,7 @@ export function App() {
                 label={copy.result.repeat}
                 onClick={() => arrangement && startGame(arrangement)}
                 size="lg"
-                variant="primary"
+                variant="secondary"
               />
               <Button
                 label={copy.result.switchArrangement}
@@ -419,6 +423,7 @@ export function App() {
               ) : null}
             </Center>
             <TextInput
+              key={roundIndex}
               hasAutoFocus
               label={copy.answer.label}
               onChange={handleAnswerChange}

@@ -30,6 +30,10 @@
 import {defineTheme, defineSyntaxTheme} from '@astryxdesign/core/theme';
 import {neutralIconRegistry} from './icons';
 
+// The app is intentionally light-only (see SPEC.md). Dark slots remain part
+// of the generated theme contract for future consumers; they are not a
+// supported product mode today.
+
 /**
  * Neutral syntax palette — pulled from the OKLCH T30 (light) / T80 (dark)
  * stops of the categorical ramps. Same colors used by --color-icon-* tokens.

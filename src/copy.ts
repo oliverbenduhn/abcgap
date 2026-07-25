@@ -1,3 +1,5 @@
+export const ROUNDS_PER_GAME = 10;
+
 export const copy = {
   title: 'Einer fehlt.',
   introduction: '25 Buchstaben sind da. Einer fehlt.',
@@ -34,7 +36,7 @@ export const copy = {
     switchArrangement: 'Anordnung wechseln',
   },
   round: (arrangement: string, current: number) =>
-    `${arrangement} · Runde ${current} von 10`,
+    `${arrangement} · Runde ${current} von ${ROUNDS_PER_GAME}`,
   gridLabel: 'Buchstabenraster',
   answer: {
     label: 'Welcher Buchstabe fehlt?',
