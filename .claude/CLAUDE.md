@@ -41,9 +41,9 @@ Alphabet, Anordnung (alphabetisch/gemischt), Raster, fehlender Buchstabe, Antwor
 
 **Conventions:**
 - All user-facing strings live in `src/copy.ts` — never inline a German string literal in `App.tsx` or elsewhere. This is what lets a future translation happen without touching component structure.
-- Game state is a single `GamePhase` enum (`selection | playing | celebrating | paused | finished`) driving one component tree — do not introduce a second source of truth (e.g. a router, a separate reducer store) for phase transitions.
-- Search-time accumulation uses refs (`roundStartedAt`, `currentRoundSearchTime`, `totalSearchTime`), not state, specifically to avoid re-rendering on a ticking clock. Follow this pattern for any other high-frequency value.
-- `localStorage` is the only persistence layer, with exactly two keys (`einer-fehlt:best-times`, `einer-fehlt:sensory-feedback`) — see `docs/ARCHITECTURE.md`. Don't add new persisted keys without updating that doc.
+- Game state lives in two `src/` modules that own their state machines: `runde-timer.ts` (Suchzeit-Accumulation, pause/resume, idempotent) and `partie.ts` (Runde → Celebrating → Finished transitions, phase machine). `App.tsx` orchestrates React rendering and the 800ms reward delay; both modules are pure TypeScript and unit-testable without a browser.
+- Avoid `useRef` plus separate setState-per-tick for high-frequency values. The timer module owns its own clock; React only snapshots totals.
+- `localStorage`-Zugriffe gehen ausschließlich über `src/persistence.ts` (`localGameStorage.bestTimes.read/write`, `localGameStorage.sensory.read/write`) — mit genau den zwei Keys `einer-fehlt:best-times` und `einer-fehlt:sensory-feedback`, dokumentiert in `docs/ARCHITECTURE.md` §Persistenz. Neue persistierte Werte legen dort einen weiteren Slot an, App.tsx ruft keinen `localStorage.getItem` mehr direkt.
 - Pause is only ever triggered by `document.visibilitychange`, never by a manual "pause" affordance — this is a deliberate product decision (SPEC.md), not an oversight to "fix".
 
 **Testing:**

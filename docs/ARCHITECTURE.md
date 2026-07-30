@@ -20,40 +20,43 @@ flowchart LR
 
 ## Zustandsmaschine
 
-`phase: GamePhase` in `src/App.tsx` treibt die gesamte UI. Übergänge:
+Der Spielzustand lebt in zwei Pure-TypeScript-Modulen unter `src/`. Die Übergänge liegen beim `partie`-Modul; App macht nur React-Reflection und orchestriert die 800ms-Belohnung.
 
 ```mermaid
 stateDiagram-v2
     [*] --> selection
-    selection --> playing: Anordnung gewählt (startGame)
-    playing --> celebrating: richtige Antwort (submitAnswer/revealSolution)
+    selection --> playing: Anordnung gewählt (App.startGame erzeugt createPartie)
+    playing --> celebrating: richtige Antwort (partie.step 'correctAnswer')
+    playing --> celebrating: Auflösung (partie.step 'revealedSolution')
     playing --> paused: Dokument verborgen
     celebrating --> paused: Dokument verborgen
-    celebrating --> playing: nächste Runde (nach ~800ms)
+    celebrating --> playing: nächste Runde (nach ~800ms, App-Timeout → partie.step 'celebrateDone')
     celebrating --> finished: Runde 10 abgeschlossen (nach ~800ms)
-    paused --> playing: Weiter (resumeGame)
-    paused --> celebrating: Weiter (resumeGame)
-    paused --> finished: Weiter (resumeGame)
-    finished --> playing: Wiederholen (startGame)
-    finished --> selection: Anordnung wechseln (switchArrangement)
-    playing --> playing: Fehlversuch (Antwort falsch)
+    paused --> playing: Weiter (App.resumeGame + rundeTimer.resume)
+    paused --> celebrating: Weiter
+    paused --> finished: Weiter
+    finished --> playing: Wiederholen (App.startGame wirft alte createPartie weg)
+    finished --> selection: Anordnung wechseln
+    playing --> playing: Fehlversuch (partie.step 'wrongAnswer')
 ```
 
-Wichtige Invarianten (siehe `completeRound`, `stopRoundClock` in `src/App.tsx`):
+Wichtige Invarianten (Implementierung in `src/partie.ts` und `src/runde-timer.ts`):
 
-- **Suchzeit** läuft nur während `playing`, akkumuliert in `currentRoundSearchTime`/`totalSearchTime` (Refs, nicht State — vermeidet Re-Render-Overhead beim Ticken). Pausen, Belohnungsanimation (`celebrating`) und Übergänge zählen nicht mit.
-- **Pause** wird ausschließlich über `document.visibilitychange` ausgelöst, nie manuell. Beim Wiedereinstieg bleibt das Raster hinter der Pausefläche verdeckt, bis `resumeGame()` bewusst aufgerufen wird; `resumePhase` merkt sich, wohin zurückgekehrt wird (`playing`, `celebrating` oder `finished`).
-- **Rekordfähigkeit** einer Partie erfordert `failedAttempts === 0 && revelations === 0` und keine Auflösung in der letzten Runde.
+- **Suchzeit** läuft nur während `playing`. Akkumulation lebt im `createRundeTimer()`-Factory-Lebenszyklus (Refs wären verstreut — eine Datei statt drei). Pausen frieren die laufende Scheibe ein (`pause()` ist idempotent), Belohnung (`celebrating`) und Übergänge zählen nicht mit, weil der Timer explizit gestoppt und mit `startRound()` neu initialisiert wird.
+- **Pause** wird ausschließlich über `document.visibilitychange` ausgelöst, nie manuell. Beim Wiedereinstieg bleibt das Raster hinter der Pausefläche verdeckt, bis `App.resumeGame()` bewusst aufgerufen wird; `resumePhase` merkt sich, wohin zurückgekehrt wird (`playing`, `celebrating` oder `finished`). Beim Resume ruft App `rundeTimer.resume()` — die Partie selbst hat keine Pause-Phase.
+- **Rekordfähigkeit** wird im Partie-Modul beim letzten `celebrateDone` entschieden (`rekordFaehig: boolean`). `fehlversuche === 0 && aufloesungen === 0` ergibt true; App vergleicht mit `vorherigeBestzeitMs`, schreibt aber selbst ins `localStorage`.
 - Ein Neuladen der Seite verwirft den laufenden Zustand vollständig — es gibt bewusst keine Wiederaufnahme über einen Reload hinaus (siehe *Out of Scope* in `SPEC.md`).
 
 ## Persistenz (lokale „Datenschicht“)
 
-Es gibt keine Datenbank und keinen Server-State. Die einzige Persistenz ist `localStorage` mit zwei Schlüsseln (`src/App.tsx`):
+Es gibt keine Datenbank und keinen Server-State. Die einzige Persistenz ist `localStorage`, angebunden über das Modul `src/persistence.ts` (`localGameStorage.bestTimes.read/write`, `localGameStorage.sensory.read/write`). Tabelle:
 
 | Schlüssel | Inhalt | Form |
 |---|---|---|
 | `einer-fehlt:best-times` | Bestzeiten je Anordnung | JSON `{ alphabetical?: number, mixed?: number }` (Millisekunden) |
 | `einer-fehlt:sensory-feedback` | Klang-/Haptik-Einstellung | String `"true"` / `"false"` |
+
+Neue persistierte Werte gehören in `src/persistence.ts` (Konstante `KEY` + symmetrische Lese-/Schreib-Helfer). `App.tsx` greift nicht mehr direkt auf `localStorage` zu.
 
 Laufende Partien, Verläufe und Statistiken werden nicht gespeichert (bewusste Produktentscheidung, siehe `SPEC.md`).
 

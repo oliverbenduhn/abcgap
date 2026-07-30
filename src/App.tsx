@@ -11,22 +11,19 @@ import {TextInput} from '@astryxdesign/core/TextInput';
 import {Switch} from '@astryxdesign/core/Switch';
 import {VStack} from '@astryxdesign/core/VStack';
 import {copy, ROUNDS_PER_GAME} from './copy';
+import {createRundeTimer} from './runde-timer';
+import {createPartie, type Arrangement, type PartieZustand} from './partie';
+import {localGameStorage} from './persistence';
 
 const alphabet = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
-type Arrangement = 'alphabetical' | 'mixed';
 type BestTimes = Partial<Record<Arrangement, number>>;
 type GamePhase = 'selection' | 'playing' | 'celebrating' | 'paused' | 'finished';
 
-const bestTimesStorageKey = 'einer-fehlt:best-times';
-const sensoryStorageKey = 'einer-fehlt:sensory-feedback';
+const celebrationDelayMs = 800;
 let audioContext: AudioContext | undefined;
 
 function loadBestTimes(): BestTimes {
-  try {
-    return JSON.parse(localStorage.getItem(bestTimesStorageKey) ?? '{}') as BestTimes;
-  } catch {
-    return {};
-  }
+  return localGameStorage.bestTimes.read();
 }
 
 function formatTime(milliseconds: number) {
@@ -43,7 +40,6 @@ function playFeedback(kind: 'correct' | 'error') {
     const gain = audioContext.createGain();
     oscillator.type = 'sine';
     oscillator.frequency.value = kind === 'correct' ? 520 : 180;
-    // Exponential ramp up/down instead of a hard on/off avoids an audible click.
     gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.08, audioContext.currentTime + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.14);
@@ -73,59 +69,60 @@ function shuffle(letters: string[]) {
   return shuffled;
 }
 
-function createGrid(missingLetter: string, arrangement: Arrangement) {
-  const visibleLetters = alphabet.filter((letter) => letter !== missingLetter);
-  return arrangement === 'mixed' ? shuffle(visibleLetters) : visibleLetters;
-}
-
 export function App() {
-  const [arrangement, setArrangement] = useState<Arrangement>();
-  const [missingLetters, setMissingLetters] = useState<string[]>([]);
-  const [roundIndex, setRoundIndex] = useState(0);
-  const [gridLetters, setGridLetters] = useState<string[]>();
+  const [partieZustand, setPartieZustand] = useState<PartieZustand>();
   const [feedback, setFeedback] = useState('');
   const [phase, setPhase] = useState<GamePhase>('selection');
-  const [failedAttempts, setFailedAttempts] = useState(0);
-  const [revelations, setRevelations] = useState(0);
   const [searchTime, setSearchTime] = useState(0);
   const [bestTimes, setBestTimes] = useState<BestTimes>(loadBestTimes);
   const [isNewBest, setIsNewBest] = useState(false);
   const [isRecordEligible, setIsRecordEligible] = useState(true);
   const [hasSensoryFeedback, setHasSensoryFeedback] = useState(
-    () => localStorage.getItem(sensoryStorageKey) !== 'false',
+    () => localGameStorage.sensory.read(),
   );
   const [hasSeenHint, setHasSeenHint] = useState(false);
-  // Refs, not state: search time accumulates every round without needing a re-render.
-  const roundStartedAt = useRef(0);
-  const currentRoundSearchTime = useRef(0);
-  const totalSearchTime = useRef(0);
+  // Partie-/Timer-Lebenszyklus liegt in den Modulen; Refs halten sie über Renders.
+  const rundeTimer = useRef(createRundeTimer({clock: () => Date.now()}));
+  const partie = useRef<ReturnType<typeof createPartie> | undefined>(undefined);
   const resumePhase = useRef<'playing' | 'celebrating' | 'finished'>('playing');
+  const celebrateTimeout = useRef<number | undefined>(undefined);
+
+  const {
+    anordnung,
+    runde: roundIndex = 0,
+    fehlversuche = 0,
+    aufloesungen = 0,
+    fehlenderBuchstabe,
+    rasterBuchstaben: gridLetters,
+  } = partieZustand ?? {};
 
   const startGame = (nextArrangement: Arrangement) => {
-    const nextMissingLetters = shuffle(alphabet).slice(0, ROUNDS_PER_GAME);
-    const firstMissingLetter = nextMissingLetters[0]!;
-    setArrangement(nextArrangement);
-    resumePhase.current = 'playing';
-    setMissingLetters(nextMissingLetters);
-    setRoundIndex(0);
-    setFailedAttempts(0);
-    setRevelations(0);
-    setPhase('playing');
+    if (celebrateTimeout.current !== undefined) {
+      window.clearTimeout(celebrateTimeout.current);
+      celebrateTimeout.current = undefined;
+    }
+    const fehlendeBuchstaben = shuffle(alphabet).slice(0, ROUNDS_PER_GAME);
+    const timer = createRundeTimer({clock: () => Date.now()});
+    timer.startRound();
+    rundeTimer.current = timer;
+    const neuePartie = createPartie({
+      anordnung: nextArrangement,
+      fehlendeBuchstaben,
+      vorherigeBestzeitMs: bestTimes[nextArrangement],
+      timer,
+      alphabet,
+      random: () => Math.random(),
+    });
+    partie.current = neuePartie;
+    setPartieZustand(neuePartie.zustand());
+    setSearchTime(0);
     setIsNewBest(false);
     setIsRecordEligible(true);
-    setSearchTime(0);
-    currentRoundSearchTime.current = 0;
-    totalSearchTime.current = 0;
     setFeedback('');
     setHasSeenHint(true);
-    setGridLetters(createGrid(firstMissingLetter, nextArrangement));
+    setPhase('playing');
+    resumePhase.current = 'playing';
   };
-
-  useEffect(() => {
-    if (gridLetters && phase === 'playing') {
-      roundStartedAt.current = Date.now();
-    }
-  }, [gridLetters, phase, roundIndex]);
 
   useEffect(() => {
     const pauseWhenHidden = () => {
@@ -135,8 +132,7 @@ export function App() {
         (phase === 'playing' || phase === 'celebrating')
       ) {
         if (phase === 'playing') {
-          // Freeze the round's elapsed time now so the paused/hidden interval isn't counted.
-          currentRoundSearchTime.current += Date.now() - roundStartedAt.current;
+          rundeTimer.current.pause();
         }
         resumePhase.current = phase;
         setPhase('paused');
@@ -147,135 +143,108 @@ export function App() {
       document.removeEventListener('visibilitychange', pauseWhenHidden);
   }, [gridLetters, phase]);
 
-  const completeRound = useCallback(
-    (message: string, currentRoundWasRevealed = false) => {
-      if (!arrangement) return;
-      setFeedback(message);
-      setPhase('celebrating');
-      // ~0.8s reward moment before auto-advancing (SPEC.md); excluded from search time.
-      window.setTimeout(() => {
-        const nextRoundIndex = roundIndex + 1;
-        const nextMissingLetter = missingLetters[nextRoundIndex];
-        if (nextMissingLetter) {
-          currentRoundSearchTime.current = 0;
-          setRoundIndex(nextRoundIndex);
-          setGridLetters(createGrid(nextMissingLetter, arrangement));
-          setFeedback('');
-          setPhase((currentPhase) => {
-            if (currentPhase === 'paused') {
-              resumePhase.current = 'playing';
-              return 'paused';
-            }
-            return 'playing';
-          });
-        } else {
-          const finalSearchTime = totalSearchTime.current;
-          const isEligible =
-            failedAttempts === 0 &&
-            revelations === 0 &&
-            !currentRoundWasRevealed;
-          const previousBest = bestTimes[arrangement];
-          const hasNewBest =
-            isEligible &&
-            (previousBest === undefined || finalSearchTime < previousBest);
-          setSearchTime(finalSearchTime);
-          setIsRecordEligible(isEligible);
-          setIsNewBest(hasNewBest);
-          if (hasNewBest) {
-            setBestTimes((currentBestTimes) => {
-              const nextBestTimes = {
-                ...currentBestTimes,
-                [arrangement]: finalSearchTime,
-              };
-              localStorage.setItem(
-                bestTimesStorageKey,
-                JSON.stringify(nextBestTimes),
-              );
-              return nextBestTimes;
-            });
-          }
-          setPhase((currentPhase) => {
-            if (currentPhase === 'paused') {
-              resumePhase.current = 'finished';
-              return 'paused';
-            }
-            return 'finished';
-          });
+  const handleCelebrateDone = useCallback(() => {
+    const p = partie.current;
+    if (!p) return;
+    const resultat = p.step({art: 'celebrateDone'});
+    setPartieZustand(resultat.zustand);
+    if (resultat.phase === 'playing') {
+      setPhase((currentPhase) => {
+        if (currentPhase === 'paused') {
+          resumePhase.current = 'playing';
+          return 'paused';
         }
-      }, 800);
-    },
-    [
-      arrangement,
-      bestTimes,
-      failedAttempts,
-      missingLetters,
-      revelations,
-      roundIndex,
-    ],
-  );
-
-  const stopRoundClock = useCallback(() => {
-    const roundSearchTime =
-      currentRoundSearchTime.current + Date.now() - roundStartedAt.current;
-    currentRoundSearchTime.current = 0;
-    totalSearchTime.current += roundSearchTime;
-    setSearchTime(totalSearchTime.current);
+        return 'playing';
+      });
+      // timer.startRound() lebt im Partie-Modul (zusammen mit der State-Mutation).
+    } else if (resultat.phase === 'finished') {
+      setSearchTime(resultat.partSuchzeitMs);
+      setIsRecordEligible(resultat.rekordFaehig);
+      setIsNewBest(resultat.neueBestzeit !== undefined);
+      if (resultat.neueBestzeit !== undefined && resultat.zustand.anordnung) {
+        const neue = resultat.neueBestzeit;
+        const anordnungFuerBestzeit = resultat.zustand.anordnung;
+        setBestTimes((currentBestTimes) => {
+          const next = {...currentBestTimes, [anordnungFuerBestzeit]: neue};
+          localGameStorage.bestTimes.write(next);
+          return next;
+        });
+      }
+      setPhase((currentPhase) => {
+        if (currentPhase === 'paused') {
+          resumePhase.current = 'finished';
+          return 'paused';
+        }
+        return 'finished';
+      });
+    }
   }, []);
+
+  const starteCelebrate = useCallback(
+    (feedback: string) => {
+      setFeedback(feedback);
+      setPhase('celebrating');
+      if (celebrateTimeout.current !== undefined) {
+        window.clearTimeout(celebrateTimeout.current);
+      }
+      celebrateTimeout.current = window.setTimeout(
+        handleCelebrateDone,
+        celebrationDelayMs,
+      );
+    },
+    [handleCelebrateDone],
+  );
 
   const submitAnswer = useCallback(
     (letter: string) => {
-      if (!arrangement || phase !== 'playing') return;
-      const missingLetter = missingLetters[roundIndex];
-      if (!missingLetter) return;
-
-      if (letter !== missingLetter) {
-        setFailedAttempts((count) => count + 1);
+      const p = partie.current;
+      if (!p || phase !== 'playing' || !fehlenderBuchstabe) return;
+      if (letter !== fehlenderBuchstabe) {
+        const r = p.step({art: 'wrongAnswer', buchstabe: letter});
+        setPartieZustand(r.zustand);
         setFeedback(copy.answer.wrong(letter));
         if (hasSensoryFeedback) playFeedback('error');
         return;
       }
-
-      stopRoundClock();
+      const r = p.step({art: 'correctAnswer', buchstabe: letter});
+      setPartieZustand(r.zustand);
       if (hasSensoryFeedback) playFeedback('correct');
-      completeRound(copy.answer.correct(letter));
+      starteCelebrate(copy.answer.correct(letter));
     },
-    [
-      arrangement,
-      completeRound,
-      hasSensoryFeedback,
-      missingLetters,
-      phase,
-      roundIndex,
-      stopRoundClock,
-    ],
+    [fehlenderBuchstabe, hasSensoryFeedback, phase, starteCelebrate],
   );
 
-  const revealSolution = () => {
-    const missingLetter = missingLetters[roundIndex];
-    if (!missingLetter || phase !== 'playing') return;
-    stopRoundClock();
-    setRevelations((count) => count + 1);
-    completeRound(copy.answer.revealed(missingLetter), true);
-  };
+  const revealSolution = useCallback(() => {
+    const p = partie.current;
+    if (!p || phase !== 'playing' || !fehlenderBuchstabe) return;
+    const geloest = fehlenderBuchstabe;
+    const r = p.step({art: 'revealedSolution', buchstabe: geloest});
+    setPartieZustand(r.zustand);
+    if (hasSensoryFeedback) playFeedback('correct');
+    starteCelebrate(copy.answer.revealed(geloest));
+  }, [fehlenderBuchstabe, hasSensoryFeedback, phase, starteCelebrate]);
 
   const switchArrangement = () => {
-    setArrangement(undefined);
-    setGridLetters(undefined);
-    setMissingLetters([]);
+    if (celebrateTimeout.current !== undefined) {
+      window.clearTimeout(celebrateTimeout.current);
+      celebrateTimeout.current = undefined;
+    }
+    partie.current = undefined;
+    setPartieZustand(undefined);
     setPhase('selection');
     setFeedback('');
   };
 
   const resumeGame = () => {
     if (resumePhase.current === 'playing') {
-      roundStartedAt.current = Date.now();
+      rundeTimer.current.resume();
     }
     setPhase(resumePhase.current);
   };
 
   const changeSensoryFeedback = (isEnabled: boolean) => {
     setHasSensoryFeedback(isEnabled);
-    localStorage.setItem(sensoryStorageKey, String(isEnabled));
+    localGameStorage.sensory.write(isEnabled);
   };
 
   useEffect(() => {
@@ -296,8 +265,8 @@ export function App() {
     if (/^[A-Z]$/.test(letter)) submitAnswer(letter);
   };
 
-  const arrangementLabel = arrangement
-    ? copy.arrangements[arrangement]
+  const arrangementLabel = anordnung
+    ? copy.arrangements[anordnung]
     : '';
   const isCelebrating = phase === 'celebrating';
 
@@ -355,10 +324,10 @@ export function App() {
               {copy.result.title}
             </Heading>
             <Text type="large" hasTabularNumbers>
-              {copy.result.failedAttempts(failedAttempts)}
+              {copy.result.failedAttempts(fehlversuche)}
             </Text>
             <Text type="large" hasTabularNumbers>
-              {copy.result.revelations(revelations)}
+              {copy.result.revelations(aufloesungen)}
             </Text>
             <Text type="large" hasTabularNumbers>
               {copy.result.searchTime(formatTime(searchTime))}
@@ -374,7 +343,7 @@ export function App() {
             <Grid columns={2} gap={3} width="100%">
               <Button
                 label={copy.result.repeat}
-                onClick={() => arrangement && startGame(arrangement)}
+                onClick={() => anordnung && startGame(anordnung)}
                 size="lg"
                 variant="secondary"
               />
@@ -389,7 +358,7 @@ export function App() {
         ) : gridLetters ? (
           <VStack gap={3} hAlign="center" width="100%">
             <Text type="label" weight="bold" aria-live="polite">
-              {copy.round(arrangementLabel, roundIndex + 1)}
+              {copy.round(arrangementLabel, roundIndex)}
             </Text>
             <Center className="grid-frame" width="100%">
               <Grid
@@ -410,14 +379,14 @@ export function App() {
                   </Center>
                 ))}
               </Grid>
-              {isCelebrating ? (
+              {isCelebrating && fehlenderBuchstabe ? (
                 <Center
-                  aria-label={copy.answer.reward(missingLetters[roundIndex]!)}
+                  aria-label={copy.answer.reward(fehlenderBuchstabe)}
                   className="reward-card"
                   role="status"
                 >
                   <Heading aria-hidden className="reward-letter" level={2}>
-                    {missingLetters[roundIndex]}
+                    {fehlenderBuchstabe}
                   </Heading>
                 </Center>
               ) : null}
