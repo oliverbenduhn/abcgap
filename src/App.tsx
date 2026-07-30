@@ -14,6 +14,7 @@ import {copy, ROUNDS_PER_GAME} from './copy';
 import {createRundeTimer} from './runde-timer';
 import {createPartie, type Arrangement, type PartieZustand} from './partie';
 import {localGameStorage} from './persistence';
+import {shuffle} from './shuffle';
 
 const alphabet = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 type BestTimes = Partial<Record<Arrangement, number>>;
@@ -57,18 +58,6 @@ function playFeedback(kind: 'correct' | 'error') {
   }
 }
 
-function shuffle(letters: string[]) {
-  const shuffled = [...letters];
-  for (let index = shuffled.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [shuffled[index], shuffled[swapIndex]] = [
-      shuffled[swapIndex]!,
-      shuffled[index]!,
-    ];
-  }
-  return shuffled;
-}
-
 export function App() {
   const [partieZustand, setPartieZustand] = useState<PartieZustand>();
   const [feedback, setFeedback] = useState('');
@@ -101,7 +90,7 @@ export function App() {
       window.clearTimeout(celebrateTimeout.current);
       celebrateTimeout.current = undefined;
     }
-    const fehlendeBuchstaben = shuffle(alphabet).slice(0, ROUNDS_PER_GAME);
+    const fehlendeBuchstaben = shuffle(alphabet, () => Math.random()).slice(0, ROUNDS_PER_GAME);
     const timer = createRundeTimer({clock: () => Date.now()});
     timer.startRound();
     rundeTimer.current = timer;

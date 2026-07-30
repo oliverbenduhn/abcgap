@@ -7,6 +7,7 @@
 // Partie-Start, und das Partie-Modul ruft nur stopRound/startRound an den
 // passenden Stellen. Keine zweite Source-of-Truth für die Suchzeit.
 import type {RundeTimer} from './runde-timer';
+import {shuffle} from './shuffle.ts';
 
 export type Arrangement = 'alphabetical' | 'mixed';
 export type PartiePhase = 'playing' | 'celebrating' | 'finished';
@@ -47,18 +48,9 @@ export type Partie = {
   step(event: PartieEvent): PartieResultat;
 };
 
-function shuffleMit<T>(items: readonly T[], random: () => number): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(random() * (i + 1));
-    [out[i], out[j]] = [out[j]!, out[i]!];
-  }
-  return out;
-}
-
 function rasterFuer(fehlenderBuchstabe: string, anordnung: Arrangement, alphabet: readonly string[], random: () => number): string[] {
   const sichtbar = alphabet.filter((l) => l !== fehlenderBuchstabe);
-  return anordnung === 'mixed' ? shuffleMit(sichtbar, random) : sichtbar;
+  return anordnung === 'mixed' ? shuffle(sichtbar, random) : sichtbar;
 }
 
 export function createPartie(opts: PartieOptions): Partie {
