@@ -40,8 +40,8 @@ Eine falsche Antwort innerhalb einer Runde. Fehlversuche werden gezählt; die Ru
 _Vermeiden_: Fehler, falsche Lösung
 
 **Bestzeit**:
-Die kürzeste Suchzeit einer fehlerfreien Partie pro Anordnung; wird auf dem Server in einer globalen, anonymen Top-10 geführt.
-_Vermeiden_: Highscore, Rekordpunktzahl
+Lokal: entfällt in Version 2. Global: kürzeste Suchzeit einer fehlerfreien Partie in der Server-Bestenliste, getrennt nach Anordnung.
+_Vermeiden_: Rekordpunktzahl. „Highscore“ und „Rangliste“ sind seit der globalen Bestenliste tolerierte Synonyme.
 
 **Suchzeit**:
 Die Zeit, in der ein vollständig sichtbares Raster aktiv nach seinem fehlenden Buchstaben durchsucht werden kann. Pausen, Auflösungen und Übergänge zählen nicht dazu; während eines Fehlversuchs läuft sie weiter.

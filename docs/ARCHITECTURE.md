@@ -49,22 +49,30 @@ Wichtige Invarianten (Implementierung in `src/partie.ts` und `src/runde-timer.ts
 
 ## Persistenz (lokale „Datenschicht“)
 
-Es gibt keine Datenbank und keinen Server-State. Die einzige Persistenz ist `localStorage`, angebunden über das Modul `src/persistence.ts` (`localGameStorage.bestTimes.read/write`, `localGameStorage.sensory.read/write`). Tabelle:
+Der Browser persistiert nur noch die sensorische Einstellung, angebunden über das Modul `src/persistence.ts` (`localGameStorage.sensory.read/write`). Tabelle:
 
 | Schlüssel | Inhalt | Form |
 |---|---|---|
-| `einer-fehlt:best-times` | Bestzeiten je Anordnung | JSON `{ alphabetical?: number, mixed?: number }` (Millisekunden) |
 | `einer-fehlt:sensory-feedback` | Klang-/Haptik-Einstellung | String `"true"` / `"false"` |
 
-Neue persistierte Werte gehören in `src/persistence.ts` (Konstante `KEY` + symmetrische Lese-/Schreib-Helfer). `App.tsx` greift nicht mehr direkt auf `localStorage` zu.
+Der frühere Schlüssel `einer-fehlt:best-times` (Bestzeiten je Anordnung) entfällt seit der globalen Bestenliste — Bestzeiten leben ausschließlich serverseitig (siehe § Backend / API). Neue persistierte Werte gehören in `src/persistence.ts` (Konstante `KEY` + symmetrische Lese-/Schreib-Helfer). `App.tsx` greift nicht mehr direkt auf `localStorage` zu.
 
 Laufende Partien, Verläufe und Statistiken werden nicht gespeichert (bewusste Produktentscheidung, siehe `SPEC.md`).
 
-> **Datenbank: nicht zutreffend.** Diese Tabelle ist der vollständige Ersatz für ein Datenbankschema in diesem Projekt — es existiert keine weitere Datenhaltung.
+> **Datenbank: nicht zutreffend.** Diese Tabelle ist der vollständige Ersatz für ein `localStorage`-Schema in diesem Projekt — serverseitige Datenhaltung ist im nächsten Abschnitt beschrieben.
 
 ## Backend / API
 
-> **Nicht zutreffend.** Es gibt keinen Anwendungsserver, keine API-Endpunkte und keine Authentifizierung. Alle Spiellogik läuft im Browser. Die einzige Netzwerkkommunikation ist das initiale Laden statischer Assets (HTML/JS/CSS/Icons) sowie das Service-Worker-Caching für Offlinebetrieb.
+Ein leichtgewichtiges FastAPI-Backend (`backend/app.py`, Python 3.12, uvicorn) verwaltet die globale, anonyme Bestenliste in SQLite (`backend/state/scores.db`, WAL-Modus, eine `sqlite3.Connection` pro Prozess via Lifespan-Hook, kein Connection-Pool). Es speichert ausschließlich freiwillige, namentliche Einträge — keine Konten, Cookies, Sessions, Geräte-IDs oder IP-Logs.
+
+| Endpoint | Request | Antwort |
+|---|---|---|
+| `POST /api/scores` | `{name, anordnung, suchzeit_ms, fehlversuche, aufloesungen}` | 201 `{ok, id, rang, ist_in_top_10}`; 422 `{detail: {ok: false, grund}}` bei ungültigem Submit (z. B. `fehlversuche/aufloesungen > 0`, Zeit außerhalb 500–60000 ms); 503 bei Server-Fehler |
+| `GET /api/leaderboard/{anordnung}` | `anordnung` ∈ `{alphabetical, mixed}` | 200 `{entries: [{name, suchzeit_ms}, …]}`, maximal 10 Einträge, sortiert nach `(suchzeit_ms ASC, posted_at ASC)` |
+
+Server-seitige Validierung: `rekord_faehig` wird aus den rohen Zählern (`fehlversuche = 0 ∧ aufloesungen = 0`) neu geprüft, nicht aus einem vom Client gesendeten Bit übernommen. `CHECK`-Constraints im Schema erzwingen Namenslänge (1–32), gültige `anordnung`-Werte und den Zeitrahmen 500–60000 ms.
+
+Frontend spricht das Backend ausschließlich relativ über `/api/*` an (`src/api.ts`); ein Reverse-Proxy routet auf Port 2627. Deployment: systemd-Unit `abcgap-api.service` unter `deploy/`, dokumentiert in `backend/README.md`.
 
 ## PWA / Offline-Verhalten
 
@@ -89,11 +97,14 @@ Einziger Test-Seam ist die gerenderte App im echten Browser (Playwright) — kei
 
 | Datei | Deckt ab |
 |---|---|
-| `tests/game.spec.ts` | Anordnungsauswahl, Rasterinhalt, Runden-/Fehlversuchslogik, Suchzeitgrenzen, Pause/Resume, Ergebnis & Bestzeiten |
+| `tests/game.spec.ts` | Anordnungsauswahl, Rasterinhalt, Runden-/Fehlversuchslogik, Suchzeitgrenzen, Pause/Resume, Ergebnis |
+| `tests/journey.spec.ts` | Mobile-/Desktop-End-zu-End-Journeys inkl. Submit-Block, Touch-Targets, CLS |
+| `tests/leaderboard.spec.ts` | Bestenliste-Rendering und Submit-Flow gegen gemockte `/api/*`-Antworten (`page.route()`) |
+| `tests/api.spec.ts` | Backend-Kontrakttests gegen die echte FastAPI-Instanz (Validierung, Rang, Top-10-Cap, Tie-Breaker) |
 | `tests/accessibility.spec.ts` | Tastaturbedienung, Fokus, ARIA-Live-Ansagen, automatisierte Axe-Checks, reduzierte Bewegung |
 | `tests/pwa.spec.ts` | Produktionsbuild: Manifest, Service-Worker-Registrierung, Offline-Neustart |
 
-`playwright.config.ts` deckt die Funktions-/Accessibility-Suite ab, `playwright.pwa.config.ts` läuft separat gegen einen echten Produktionsbuild.
+`playwright.config.ts` deckt die Funktions-/Accessibility-/Leaderboard-Suite ab (Vite-Dev-Server als `webServer`), `playwright.api.config.ts` startet zusätzlich einen FastAPI-Testserver für `tests/api.spec.ts`, `playwright.pwa.config.ts` läuft separat gegen einen echten Produktionsbuild.
 
 ## Hermes / LLM-Systemprompts
 
