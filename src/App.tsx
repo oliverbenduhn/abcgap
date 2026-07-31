@@ -15,6 +15,18 @@ import {createRundeTimer} from './runde-timer';
 import {createPartie, type Arrangement, type PartieZustand} from './partie';
 import {localGameStorage} from './persistence';
 import {shuffle} from './shuffle';
+import {Leaderboard, type LeaderboardView} from './leaderboard';
+
+// ponytail: Mock-Daten ausschließlich für Render-Prototype. Wird nach #5 durch
+// echte Fetch-Logik ersetzt — bis dahin muss der Code-Pfad sichtbar sein.
+const leaderboardMock: LeaderboardView = {
+  alphabetical: [
+    {name: 'Mira', suchzeitMs: 9_800},
+    {name: 'Jo', suchzeitMs: 11_200},
+    {name: 'Alex', suchzeitMs: 12_450},
+  ],
+  mixed: [],
+};
 
 const alphabet = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 type BestTimes = Partial<Record<Arrangement, number>>;
@@ -420,6 +432,9 @@ export function App() {
             />
           </Grid>
         )}
+        {!gridLetters ? (
+          <Leaderboard view={leaderboardMock} />
+        ) : null}
         {!gridLetters &&
         (bestTimes.alphabetical !== undefined || bestTimes.mixed !== undefined) ? (
           <VStack gap={1} hAlign="center">

@@ -49,4 +49,10 @@ export const copy = {
   },
   bestTime: (arrangement: string, time: string) =>
     `Bestzeit ${arrangement}: ${time}`,
+  leaderboard: {
+    title: 'Bestenliste',
+    empty: 'Noch keine Einträge. Spiel eine fehlerfreie Partie und trag dich ein.',
+    row: (rank: number, name: string, time: string) =>
+      `${rank}. ${name} · ${time}`,
+  },
 } as const;
