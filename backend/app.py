@@ -8,6 +8,7 @@ Schema: siehe docstring bei _init_db().
 """
 from __future__ import annotations
 
+import os
 import contextlib
 import sqlite3
 from pathlib import Path
@@ -23,7 +24,7 @@ MIN_SUCHZEIT_MS = 500
 MAX_SUCHZEIT_MS = 60_000
 TOP_N = 10
 ARRANGEMENTS = Literal["alphabetical", "mixed"]
-DB_PATH = Path(__file__).parent / "state" / "scores.db"
+DB_PATH = Path(os.environ.get("ABCGAP_DB_PATH", str(Path(__file__).parent / "state" / "scores.db")))
 
 app = FastAPI(title="Einer fehlt API", version="1.0.0")
 
@@ -52,7 +53,7 @@ def _connect() -> sqlite3.Connection:
     # ponytail: eine Connection pro Prozess; FastAPI 1-worker-threading reicht
     # bei Spitzenlast 1 req/s. Pool erst bei echtem Concurrency-Druck.
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(DB_PATH), isolation_level=None, timeout=5.0)
+    conn = sqlite3.connect(str(DB_PATH), isolation_level=None, timeout=5.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode = WAL")
     conn.execute("PRAGMA synchronous = FULL")

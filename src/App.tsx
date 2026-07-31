@@ -444,7 +444,7 @@ export function App() {
               {copy.result.searchTime(formatTime(searchTime))}
             </Text>
             {renderSubmitBlock()}
-            <Grid columns={2} gap={3} width="100%">
+            <Grid className="result-actions" columns={2} gap={3} width="100%">
               <Button
                 label={copy.result.repeat}
                 onClick={() => anordnung && startGame(anordnung)}
@@ -505,6 +505,7 @@ export function App() {
               value=""
             />
             <Button
+              className="reveal-action"
               isDisabled={isCelebrating}
               label={copy.answer.reveal}
               onClick={revealSolution}

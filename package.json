@@ -9,8 +9,9 @@
     "theme:build": "astryx theme build src/theme/neutralTheme.ts --out src/theme/einer-fehlt.theme.css",
     "typecheck": "tsc -b --pretty false",
     "test:unit": "node --experimental-strip-types --test src/*.test.ts",
-    "test": "npm run test:unit && playwright test && playwright test --config=playwright.pwa.config.ts",
+    "test": "npm run test:unit && playwright test && playwright test --config=playwright.api.config.ts && playwright test --config=playwright.pwa.config.ts",
     "test:app": "playwright test",
+    "test:api": "playwright test --config=playwright.api.config.ts",
     "test:pwa": "playwright test --config=playwright.pwa.config.ts",
     "test:headed": "playwright test --headed",
     "preview": "vite preview"
