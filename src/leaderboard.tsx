@@ -71,7 +71,25 @@ function BoardSection({
   );
 }
 
-export function Leaderboard({view}: {view: LeaderboardView}) {
+export function Leaderboard({
+  view,
+  loadError,
+}: {
+  view: LeaderboardView;
+  loadError?: boolean;
+}) {
+  const showEmpty = (entries: LeaderboardEntry[]) => entries.length === 0;
+  const renderSection = (
+    arrangementLabel: string,
+    entries: LeaderboardEntry[],
+  ) =>
+    loadError && showEmpty(entries) ? (
+      <Text color="secondary">{copy.leaderboard.error}</Text>
+    ) : showEmpty(entries) ? (
+      <Text color="secondary">{copy.leaderboard.empty}</Text>
+    ) : (
+      <BoardSection arrangementLabel={arrangementLabel} entries={entries} />
+    );
   return (
     <VStack
       aria-label={copy.leaderboard.title}
@@ -83,14 +101,8 @@ export function Leaderboard({view}: {view: LeaderboardView}) {
       <Heading level={2} justify="center">
         {copy.leaderboard.title}
       </Heading>
-      <BoardSection
-        arrangementLabel={copy.arrangements.alphabetical}
-        entries={view.alphabetical}
-      />
-      <BoardSection
-        arrangementLabel={copy.arrangements.mixed}
-        entries={view.mixed}
-      />
+      {renderSection(copy.arrangements.alphabetical, view.alphabetical)}
+      {renderSection(copy.arrangements.mixed, view.mixed)}
     </VStack>
   );
 }

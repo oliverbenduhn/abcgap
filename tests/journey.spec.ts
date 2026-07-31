@@ -372,9 +372,25 @@ test.describe('User-Journeys auf Desktop', () => {
     await page.clock.install({time: new Date('2026-01-01T00:00:00Z')});
   });
 
-  test('Journey 5: Desktop — saubere Bestzeit über die Tastatur', async ({
+  test('Journey 5: Desktop — fehlerfreie Partie zeigt den Submit-Block', async ({
     page,
   }) => {
+    // Submit-Antworten fangen wir ab und antworten mit einem gültigen Rang.
+    await page.route('**/api/scores', async (route) => {
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ok: true, id: 1, rang: 4, ist_in_top_10: true}),
+      });
+    });
+    await page.route('**/api/leaderboard/**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({entries: []}),
+      });
+    });
+
     await page.goto('/');
     await page.getByRole('button', {name: 'Alphabetisch'}).click();
 
@@ -390,14 +406,14 @@ test.describe('User-Journeys auf Desktop', () => {
     await expect(
       page.getByRole('heading', {level: 2, name: 'Partie geschafft.'}),
     ).toBeVisible();
-    await expect(page.getByText('Neue Bestzeit!')).toBeVisible();
 
-    // Reload: Bestzeit wird aus dem Local Storage wieder angezeigt.
-    await page.reload();
-    await expect(
-      page.getByText(/^Bestzeit Alphabetisch: 10,[0-9] s$/),
-    ).toBeVisible();
-    await page.screenshot({path: 'screenshots/journey-5-best-time.png'});
+    const nameInput = page.getByRole('textbox', {name: 'Anzeigename'});
+    await expect(nameInput).toBeVisible();
+    await nameInput.fill('Mira');
+    await page.getByRole('button', {name: 'Eintragen'}).click();
+
+    await expect(page.getByText('Eingetragen auf Platz 4.')).toBeVisible();
+    await page.screenshot({path: 'screenshots/journey-5-submit.png'});
 
     // Footer-Links bleiben sichtbar (rechtliches Impressum / Datenschutz).
     await expect(page.getByRole('link', {name: /Impressum/})).toBeInViewport();

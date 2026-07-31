@@ -47,7 +47,7 @@ Das Spiel misst ausschließlich die aktive Suchzeit, zeigt während der Partie j
 33. Als spielende Person möchte ich, dass nur die Zeit zwischen einem vollständig sichtbaren Raster und seiner richtigen Antwort zählt, damit Animationen und Übergänge meine Leistung nicht verfälschen.
 34. Als wiederkehrende Person möchte ich meine Bestzeiten auf demselben Gerät behalten, damit Fortschritt ohne Konto sichtbar bleibt.
 35. Als wiederkehrende Person möchte ich meine Klang- und Haptikeinstellung behalten, damit ich sie nicht bei jedem Besuch neu setzen muss.
-36. Als datenschutzbewusste Person möchte ich ohne Konto, Backend oder personenbezogene Datenerfassung spielen, damit meine Nutzung privat bleibt.
+36. Als datenschutzbewusste Person möchte ich ohne Konto, Backend-Login oder personenbezogene Datenerfassung spielen, damit meine Nutzung privat bleibt. Der Server speichert ausschließlich den selbstgewählten Anzeigenamen, die Suchzeit und die Anordnung.
 37. Als mobile Person möchte ich das Spiel zum Startbildschirm hinzufügen, damit es sich wie eine eigenständige App öffnen lässt.
 38. Als Person ohne Netzverbindung möchte ich ein bereits geladenes Spiel weiterhin öffnen und spielen, damit es unterwegs verfügbar bleibt.
 39. Als Person mit kurzer Browserunterbrechung möchte ich meine pausierte Partie fortsetzen, damit ein App-Wechsel nicht zum Neustart zwingt.
@@ -87,8 +87,8 @@ Das Spiel misst ausschließlich die aktive Suchzeit, zeigt während der Partie j
 - Während einer Partie werden nur aktuelle Runde und Gesamtzahl der Runden angezeigt. Suchzeit und Fehlversuchszahl bleiben bis zum Ergebnis verborgen.
 - Das Verbergen des Dokuments pausiert die Partie automatisch. Bei Rückkehr bleibt das Raster hinter einer Pausefläche verdeckt, bis die spielende Person bewusst fortsetzt.
 - Die Ergebnisansicht zeigt Suchzeit, Fehlversuche, verwendete Auflösungen und gegebenenfalls eine neue Bestzeit. Sie bietet Aktionen zum Wiederholen derselben Anordnung und zum Wechseln der Anordnung.
-- Eine Partie ist nur rekordfähig, wenn sie weder Fehlversuch noch Auflösung enthält. Alphabetische und gemischte Anordnung besitzen getrennte lokale Bestzeiten.
-- Persistiert werden ausschließlich Bestzeiten und die Einstellung für sensorisches Feedback. Laufende Partien, Verläufe, Serien und weitere Statistiken werden nicht gespeichert.
+- Eine Partie ist nur rekordfähig, wenn sie weder Fehlversuch noch Auflösung enthält. Alphabetische und gemischte Anordnung besitzen getrennte globale Bestzeiten, die im Backend verwaltet werden.
+- Persistiert werden ausschließlich die Einstellung für sensorisches Feedback sowie anonymisierte Eintragungen (Anzeigename, Suchzeit, Anordnung) auf dem Server. Lokale Bestzeiten werden nicht mehr gespeichert; eine unterbrochene Partie wird nicht fortgesetzt.
 - Klang und Haptik sind beim ersten Besuch aktiviert, beginnen jedoch erst nach dem bewussten Start einer Partie. Ein sichtbarer gemeinsamer Schalter deaktiviert beide; nicht unterstützte Haptik wird still toleriert.
 - Die Anwendung wird als installierbare Progressive Web App mit statischem App-Shell-Caching umgesetzt und funktioniert nach dem ersten erfolgreichen Laden offline.
 - Die sichtbare Oberfläche ist in Version 1 ausschließlich deutsch. Alle Oberflächentexte werden zentral gehalten, damit spätere Übersetzungen keine Komponentenstruktur ändern müssen.

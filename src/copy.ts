@@ -30,7 +30,6 @@ export const copy = {
     failedAttempts: (count: number) => `Fehlversuche: ${count}`,
     revelations: (count: number) => `Auflösungen: ${count}`,
     searchTime: (time: string) => `Suchzeit: ${time}`,
-    newBest: 'Neue Bestzeit!',
     notEligible: 'Nicht rekordfähig.',
     repeat: 'Wiederholen',
     switchArrangement: 'Anordnung wechseln',
@@ -47,12 +46,22 @@ export const copy = {
     revealed: (letter: string) => `${letter} hat gefehlt.`,
     reward: (letter: string) => `Gefunden: ${letter}`,
   },
-  bestTime: (arrangement: string, time: string) =>
-    `Bestzeit ${arrangement}: ${time}`,
   leaderboard: {
     title: 'Bestenliste',
-    empty: 'Noch keine Einträge. Spiel eine fehlerfreie Partie und trag dich ein.',
+    empty: 'Noch keine Einträge in dieser Liste verfügbar.',
+    error: 'Bestenliste gerade nicht erreichbar, versuche es später.',
     row: (rank: number, name: string, time: string) =>
       `${rank}. ${name} · ${time}`,
+  },
+  submit: {
+    nameLabel: 'Anzeigename',
+    namePlaceholder: 'Wie sollen dich andere sehen?',
+    button: 'Eintragen',
+    submitting: 'Wird eingetragen …',
+    submitted: (rang: number) => `Eingetragen auf Platz ${rang}.`,
+    retry: 'Erneut versuchen',
+    error422: 'Eintrag nicht möglich. Bitte Name und Anordnung prüfen.',
+    errorNetwork: 'Eintrag fehlgeschlagen. Bitte später erneut versuchen.',
+    errorOffline: 'Du bist offline. Der Eintrag wird nicht gespeichert.',
   },
 } as const;

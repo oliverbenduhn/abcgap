@@ -32,12 +32,11 @@ export type PartieZustand = {
 export type PartieResultat =
   | {phase: 'playing'; feedback: 'wrong' | 'correct'; zustand: PartieZustand}
   | {phase: 'celebrating'; fehlenderBuchstabe: string; zustand: PartieZustand}
-  | {phase: 'finished'; partSuchzeitMs: number; rekordFaehig: boolean; neueBestzeit: number | undefined; zustand: PartieZustand};
+  | {phase: 'finished'; partSuchzeitMs: number; rekordFaehig: boolean; zustand: PartieZustand};
 
 export type PartieOptions = {
   anordnung: Arrangement;
   fehlendeBuchstaben: readonly string[];
-  vorherigeBestzeitMs?: number;
   timer: RundeTimer;
   alphabet: readonly string[];
   random: () => number;
@@ -54,7 +53,7 @@ function rasterFuer(fehlenderBuchstabe: string, anordnung: Arrangement, alphabet
 }
 
 export function createPartie(opts: PartieOptions): Partie {
-  const {anordnung, fehlendeBuchstaben, vorherigeBestzeitMs, timer, alphabet, random} = opts;
+  const {anordnung, fehlendeBuchstaben, timer, alphabet, random} = opts;
   let runde = 0;
   let fehlversuche = 0;
   let aufloesungen = 0;
@@ -104,11 +103,7 @@ export function createPartie(opts: PartieOptions): Partie {
     const rekordFaehig = fehlversuche === 0 && aufloesungen === 0;
     fehlenderBuchstabe = undefined;
     rasterBuchstaben = undefined;
-    const neueBestzeit =
-      rekordFaehig && (vorherigeBestzeitMs === undefined || partSuchzeitMs < vorherigeBestzeitMs)
-        ? partSuchzeitMs
-        : undefined;
-    return {phase: 'finished', partSuchzeitMs, rekordFaehig, neueBestzeit, zustand: snapshot('finished')};
+    return {phase: 'finished', partSuchzeitMs, rekordFaehig, zustand: snapshot('finished')};
   }
 
   function aktuellerZustand(): PartieZustand {
