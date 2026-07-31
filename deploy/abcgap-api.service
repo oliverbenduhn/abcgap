@@ -1,0 +1,50 @@
+[Unit]
+Description=Einer fehlt backend API (global best times)
+After=network.target
+
+[Service]
+Type=simple
+User=oliver
+Group=oliver
+RuntimeDirectory=abcgap-api
+WorkingDirectory=/home/oliver/abcgap/backend
+# ponytail: SQLite-WAL wird beim ersten Request angelegt; ConditionPathExists=
+# wäre die "saubere" Variante, scheitert aber beim Erst-Start ohne existierende DB.
+# mkdir + touch pre schafft Abhilfe, ohne Race mit dem Startup-Migration-Handler.
+ExecStartPre=/usr/bin/mkdir -p /home/oliver/abcgap/backend/state
+ExecStartPre=/usr/bin/touch /home/oliver/abcgap/backend/state/scores.db
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/oliver/abcgap/backend/.venv/bin/uvicorn app:app --host 127.0.0.1 --port 2627
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=2s
+
+# Hardening-Block 1:1 von abcgap.service; ReadWritePaths ergänzt, weil SQLite
+# trotz ProtectHome=read-only in backend/state schreiben muss.
+NoNewPrivileges=true
+CapabilityBoundingSet=
+LockPersonality=true
+MemoryDenyWriteExecute=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHome=read-only
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectProc=invisible
+ProtectSystem=strict
+ProcSubset=pid
+RemoveIPC=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+UMask=0027
+
+ReadWritePaths=/home/oliver/abcgap/backend/state
+
+[Install]
+WantedBy=multi-user.target

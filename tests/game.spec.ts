@@ -202,34 +202,6 @@ test('eine Person kann die Auflösung zeigen und danach weiterspielen', async ({
   await expect(page.getByText('Runde 2 von 10')).toBeVisible();
 });
 
-test('aktive Suchzeit wird als lokale Bestzeit gespeichert', async ({page}) => {
-  await page.clock.install({time: new Date('2026-01-01T00:00:00Z')});
-  await page.addInitScript(() => {
-    Math.random = () => 0;
-  });
-  await page.goto('/');
-  await page.getByRole('button', {name: 'Alphabetisch'}).click();
-
-  for (let round = 1; round <= 10; round += 1) {
-    await page.clock.fastForward(1000);
-    await page.keyboard.press(await findMissingLetter(page));
-    await page.clock.fastForward(800);
-  }
-
-  const searchTime = page.getByText(/^Suchzeit: 10,[0-9] s$/);
-  await expect(searchTime).toBeVisible();
-  const formattedTime = (await searchTime.textContent())!.replace('Suchzeit: ', '');
-  await expect(page.getByText('Neue Bestzeit!')).toBeVisible();
-
-  await page.reload();
-
-  await expect(page.getByRole('button', {name: 'Alphabetisch'})).toBeVisible();
-  await expect(
-    page.getByText(`Bestzeit Alphabetisch: ${formattedTime}`),
-  ).toBeVisible();
-  await expect(page.getByText('Runde 1 von 10')).not.toBeVisible();
-});
-
 test('eine Partie mit Fehlversuch ist nicht rekordfähig und kann gewechselt werden', async ({
   page,
 }) => {
@@ -248,7 +220,6 @@ test('eine Partie mit Fehlversuch ist nicht rekordfähig und kann gewechselt wer
   }
 
   await expect(page.getByText('Nicht rekordfähig.')).toBeVisible();
-  await expect(page.getByText('Neue Bestzeit!')).not.toBeVisible();
   await page.getByRole('button', {name: 'Anordnung wechseln'}).click();
   await expect(page.getByRole('button', {name: 'Gemischt'})).toBeVisible();
 });
@@ -402,21 +373,6 @@ test('sensorisches Feedback ist steuerbar und bleibt lokal gespeichert', async (
   await page.reload();
 
   await expect(feedbackSwitch).not.toBeChecked();
-});
-
-test('Bestzeiten werden für beide Anordnungen getrennt angezeigt', async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'einer-fehlt:best-times',
-      JSON.stringify({alphabetical: 1000, mixed: 2000}),
-    );
-  });
-  await page.goto('/');
-
-  await expect(page.getByText('Bestzeit Alphabetisch: 1,0 s')).toBeVisible();
-  await expect(page.getByText('Bestzeit Gemischt: 2,0 s')).toBeVisible();
 });
 
 test('das Antwortfeld akzeptiert genau einen Buchstaben und speichert keinen Hinweisstatus', async ({

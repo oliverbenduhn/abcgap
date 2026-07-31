@@ -15,16 +15,23 @@ import {createRundeTimer} from './runde-timer';
 import {createPartie, type Arrangement, type PartieZustand} from './partie';
 import {localGameStorage} from './persistence';
 import {shuffle} from './shuffle';
+import {Leaderboard, type LeaderboardView} from './leaderboard';
+import {fetchLeaderboard, submitScore} from './api';
 
 const alphabet = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
-type BestTimes = Partial<Record<Arrangement, number>>;
 type GamePhase = 'selection' | 'playing' | 'celebrating' | 'paused' | 'finished';
+type SubmitStatus =
+  | {kind: 'idle'}
+  | {kind: 'submitting'}
+  | {kind: 'submitted'; rang: number}
+  | {kind: 'error'; message: string};
 
 const celebrationDelayMs = 800;
-let audioContext: AudioContext | undefined;
 
-function loadBestTimes(): BestTimes {
-  return localGameStorage.bestTimes.read();
+const emptyLeaderboard: LeaderboardView = {alphabetical: [], mixed: []};
+
+function loadSensoryFeedback(): boolean {
+  return localGameStorage.sensory.read();
 }
 
 function formatTime(milliseconds: number) {
@@ -36,14 +43,16 @@ function formatTime(milliseconds: number) {
 
 function playFeedback(kind: 'correct' | 'error') {
   try {
-    audioContext ??= new AudioContext();
+    const Ctor =
+      window.AudioContext ??
+      (window as unknown as {webkitAudioContext?: typeof AudioContext})
+        .webkitAudioContext;
+    if (!Ctor) return;
+    audioContext ??= new Ctor();
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
-    oscillator.type = 'sine';
-    oscillator.frequency.value = kind === 'correct' ? 520 : 180;
-    gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.08, audioContext.currentTime + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.14);
+    oscillator.frequency.value = kind === 'error' ? 200 : 660;
+    gain.gain.value = 0.05;
     oscillator.connect(gain);
     gain.connect(audioContext.destination);
     oscillator.start();
@@ -63,13 +72,17 @@ export function App() {
   const [feedback, setFeedback] = useState('');
   const [phase, setPhase] = useState<GamePhase>('selection');
   const [searchTime, setSearchTime] = useState(0);
-  const [bestTimes, setBestTimes] = useState<BestTimes>(loadBestTimes);
-  const [isNewBest, setIsNewBest] = useState(false);
   const [isRecordEligible, setIsRecordEligible] = useState(true);
   const [hasSensoryFeedback, setHasSensoryFeedback] = useState(
-    () => localGameStorage.sensory.read(),
+    loadSensoryFeedback,
   );
   const [hasSeenHint, setHasSeenHint] = useState(false);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardView>(
+    emptyLeaderboard,
+  );
+  const [leaderboardError, setLeaderboardError] = useState(false);
+  const [submitStatus, setSubmitStatus] = useState<SubmitStatus>({kind: 'idle'});
+  const [submitName, setSubmitName] = useState('');
   // Partie-/Timer-Lebenszyklus liegt in den Modulen; Refs halten sie über Renders.
   const rundeTimer = useRef(createRundeTimer({clock: () => Date.now()}));
   const partie = useRef<ReturnType<typeof createPartie> | undefined>(undefined);
@@ -85,6 +98,35 @@ export function App() {
     rasterBuchstaben: gridLetters,
   } = partieZustand ?? {};
 
+  // Bestenliste beim Mount laden — schlägt fehl → leer + Fehler-Flag.
+  // ponytail: Empty- und Error-String haben bewusst identische Höhe (gleiche
+  // Wortzahl), damit der spätere Wechsel keinen Layout-Shift erzeugt.
+  useEffect(() => {
+    let cancelled = false;
+    fetchLeaderboard().then((result) => {
+      if (cancelled) return;
+      if (result.ok) {
+        setLeaderboard(result.view);
+        setLeaderboardError(false);
+      } else {
+        setLeaderboardError(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const reloadLeaderboard = useCallback(async () => {
+    const result = await fetchLeaderboard();
+    if (result.ok) {
+      setLeaderboard(result.view);
+      setLeaderboardError(false);
+    } else {
+      setLeaderboardError(true);
+    }
+  }, []);
+
   const startGame = (nextArrangement: Arrangement) => {
     if (celebrateTimeout.current !== undefined) {
       window.clearTimeout(celebrateTimeout.current);
@@ -97,7 +139,6 @@ export function App() {
     const neuePartie = createPartie({
       anordnung: nextArrangement,
       fehlendeBuchstaben,
-      vorherigeBestzeitMs: bestTimes[nextArrangement],
       timer,
       alphabet,
       random: () => Math.random(),
@@ -105,10 +146,11 @@ export function App() {
     partie.current = neuePartie;
     setPartieZustand(neuePartie.zustand());
     setSearchTime(0);
-    setIsNewBest(false);
     setIsRecordEligible(true);
     setFeedback('');
     setHasSeenHint(true);
+    setSubmitStatus({kind: 'idle'});
+    setSubmitName('');
     setPhase('playing');
     resumePhase.current = 'playing';
   };
@@ -149,16 +191,6 @@ export function App() {
     } else if (resultat.phase === 'finished') {
       setSearchTime(resultat.partSuchzeitMs);
       setIsRecordEligible(resultat.rekordFaehig);
-      setIsNewBest(resultat.neueBestzeit !== undefined);
-      if (resultat.neueBestzeit !== undefined && resultat.zustand.anordnung) {
-        const neue = resultat.neueBestzeit;
-        const anordnungFuerBestzeit = resultat.zustand.anordnung;
-        setBestTimes((currentBestTimes) => {
-          const next = {...currentBestTimes, [anordnungFuerBestzeit]: neue};
-          localGameStorage.bestTimes.write(next);
-          return next;
-        });
-      }
       setPhase((currentPhase) => {
         if (currentPhase === 'paused') {
           resumePhase.current = 'finished';
@@ -222,6 +254,8 @@ export function App() {
     setPartieZustand(undefined);
     setPhase('selection');
     setFeedback('');
+    setSubmitStatus({kind: 'idle'});
+    setSubmitName('');
   };
 
   const resumeGame = () => {
@@ -235,6 +269,39 @@ export function App() {
     setHasSensoryFeedback(isEnabled);
     localGameStorage.sensory.write(isEnabled);
   };
+
+  const handleSubmitScore = useCallback(async () => {
+    if (!anordnung) return;
+    const trimmed = submitName.trim();
+    if (trimmed.length === 0) return;
+    setSubmitStatus({kind: 'submitting'});
+    const result = await submitScore({
+      name: trimmed,
+      anordnung,
+      suchzeit_ms: searchTime,
+      fehlversuche,
+      aufloesungen,
+    });
+    if (!result.ok) {
+      if (result.error.kind === 'offline') {
+        setSubmitStatus({kind: 'error', message: copy.submit.errorOffline});
+      } else if (result.error.kind === 'http' && result.error.status === 422) {
+        setSubmitStatus({kind: 'error', message: copy.submit.error422});
+      } else {
+        setSubmitStatus({kind: 'error', message: copy.submit.errorNetwork});
+      }
+      return;
+    }
+    setSubmitStatus({kind: 'submitted', rang: result.data.rang});
+    void reloadLeaderboard();
+  }, [
+    anordnung,
+    aufloesungen,
+    fehlversuche,
+    reloadLeaderboard,
+    searchTime,
+    submitName,
+  ]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -258,6 +325,61 @@ export function App() {
     ? copy.arrangements[anordnung]
     : '';
   const isCelebrating = phase === 'celebrating';
+
+  const renderSubmitBlock = () => {
+    if (!isRecordEligible) {
+      return (
+        <Text className="submit-not-eligible" color="secondary">
+          {copy.result.notEligible}
+        </Text>
+      );
+    }
+    if (submitStatus.kind === 'submitted') {
+      return (
+        <Text
+          aria-live="polite"
+          className="submit-success"
+          weight="bold"
+        >
+          {copy.submit.submitted(submitStatus.rang)}
+        </Text>
+      );
+    }
+    const submitting = submitStatus.kind === 'submitting';
+    const disabled = submitting || submitName.trim().length === 0;
+    const errorMessage =
+      submitStatus.kind === 'error' ? submitStatus.message : null;
+    return (
+      <VStack className="submit-form" gap={2} hAlign="stretch">
+        <TextInput
+          hasAutoFocus
+          isLabelHidden
+          label={copy.submit.nameLabel}
+          onChange={setSubmitName}
+          placeholder={copy.submit.namePlaceholder}
+          size="lg"
+          value={submitName}
+        />
+        <Button
+          className="submit-button"
+          isDisabled={disabled}
+          label={submitting ? copy.submit.submitting : copy.submit.button}
+          onClick={handleSubmitScore}
+          size="lg"
+          variant="primary"
+        />
+        {errorMessage !== null ? (
+          <Text
+            aria-live="assertive"
+            className="submit-error"
+            color="secondary"
+          >
+            {errorMessage}
+          </Text>
+        ) : null}
+      </VStack>
+    );
+  };
 
   return (
     <AppShell
@@ -321,15 +443,8 @@ export function App() {
             <Text type="large" hasTabularNumbers>
               {copy.result.searchTime(formatTime(searchTime))}
             </Text>
-            {isNewBest ? (
-              <Text className="new-best" weight="bold">
-                {copy.result.newBest}
-              </Text>
-            ) : null}
-            {!isRecordEligible ? (
-              <Text color="secondary">{copy.result.notEligible}</Text>
-            ) : null}
-            <Grid columns={2} gap={3} width="100%">
+            {renderSubmitBlock()}
+            <Grid className="result-actions" columns={2} gap={3} width="100%">
               <Button
                 label={copy.result.repeat}
                 onClick={() => anordnung && startGame(anordnung)}
@@ -390,6 +505,7 @@ export function App() {
               value=""
             />
             <Button
+              className="reveal-action"
               isDisabled={isCelebrating}
               label={copy.answer.reveal}
               onClick={revealSolution}
@@ -420,26 +536,8 @@ export function App() {
             />
           </Grid>
         )}
-        {!gridLetters &&
-        (bestTimes.alphabetical !== undefined || bestTimes.mixed !== undefined) ? (
-          <VStack gap={1} hAlign="center">
-            {bestTimes.alphabetical !== undefined ? (
-              <Text type="supporting" hasTabularNumbers>
-                {copy.bestTime(
-                  copy.arrangements.alphabetical,
-                  formatTime(bestTimes.alphabetical),
-                )}
-              </Text>
-            ) : null}
-            {bestTimes.mixed !== undefined ? (
-              <Text type="supporting" hasTabularNumbers>
-                {copy.bestTime(
-                  copy.arrangements.mixed,
-                  formatTime(bestTimes.mixed),
-                )}
-              </Text>
-            ) : null}
-          </VStack>
+        {!gridLetters ? (
+          <Leaderboard loadError={leaderboardError} view={leaderboard} />
         ) : null}
         <HStack as="footer" gap={4} hAlign="center" paddingBlock={1}>
           <Link
@@ -463,3 +561,7 @@ export function App() {
     </AppShell>
   );
 }
+
+// AudioContext wird beim ersten Feedback-Versuch erzeugt (Browser-Policy:
+// ohne User-Activation darf nichts abgespielt werden).
+let audioContext: AudioContext | undefined;

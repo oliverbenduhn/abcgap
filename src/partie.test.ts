@@ -39,7 +39,6 @@ function makePartie(overrides: Partial<PartieOptions> = {}): {
   const opts: PartieOptions = {
     anordnung: 'alphabetical',
     fehlendeBuchstaben,
-    vorherigeBestzeitMs: undefined,
     timer,
     alphabet,
     random: () => 0,
@@ -115,7 +114,7 @@ test('celebrateDone fortschreitet in die nächste Runde und startet den Timer ne
   assert.deepEqual(timer.calls, ['stopRound', 'startRound']);
 });
 
-test('eine fehlerfreie Partie nach zehn Runden ist rekordfähig und setzt neue Bestzeit', () => {
+test('eine fehlerfreie Partie nach zehn Runden ist rekordfähig', () => {
   const fehlendeBuchstaben = alphabet.slice(0, 10);
   const {partie, timer} = makePartie({fehlendeBuchstaben});
   timer.setFixedMs(12345);
@@ -126,7 +125,6 @@ test('eine fehlerfreie Partie nach zehn Runden ist rekordfähig und setzt neue B
   }
   const f = finished(last);
   assert.equal(f.rekordFaehig, true);
-  assert.equal(f.neueBestzeit, 12345);
   assert.equal(f.partSuchzeitMs, 12345);
   const z = partie.zustand();
   assert.equal(z.phase, 'finished');
@@ -134,9 +132,9 @@ test('eine fehlerfreie Partie nach zehn Runden ist rekordfähig und setzt neue B
   assert.equal(z.rasterBuchstaben, undefined);
 });
 
-test('eine Partie mit nur Fehlversuchen ist nicht rekordfähig und setzt keine Bestzeit', () => {
+test('eine Partie mit nur Fehlversuchen ist nicht rekordfähig', () => {
   const fehlendeBuchstaben = alphabet.slice(0, 10);
-  const {partie, timer} = makePartie({fehlendeBuchstaben, vorherigeBestzeitMs: 1000});
+  const {partie, timer} = makePartie({fehlendeBuchstaben});
   timer.setFixedMs(2000);
   let last: PartieResultat = {} as PartieResultat;
   for (let i = 0; i < 10; i += 1) {
@@ -146,10 +144,9 @@ test('eine Partie mit nur Fehlversuchen ist nicht rekordfähig und setzt keine B
   }
   const f = finished(last);
   assert.equal(f.rekordFaehig, false);
-  assert.equal(f.neueBestzeit, undefined);
 });
 
-test('eine Auflösung innerhalb der Partie disqualifiziert die Bestzeit', () => {
+test('eine Auflösung innerhalb der Partie disqualifiziert den Eintrag', () => {
   const fehlendeBuchstaben = alphabet.slice(0, 10);
   const {partie} = makePartie({fehlendeBuchstaben});
   let last: PartieResultat = {} as PartieResultat;
@@ -165,33 +162,6 @@ test('eine Auflösung innerhalb der Partie disqualifiziert die Bestzeit', () => 
   const f = finished(last);
   assert.equal(f.rekordFaehig, false);
   assert.equal(partie.zustand().aufloesungen, 1);
-});
-
-test('rekordfähige Zeit wird nur gesetzt, wenn sie unter der vorherigen Bestzeit liegt', () => {
-  const fehlendeBuchstaben = alphabet.slice(0, 10);
-  const {partie, timer} = makePartie({fehlendeBuchstaben, vorherigeBestzeitMs: 5000});
-  timer.setFixedMs(6000);
-  let last: PartieResultat = {} as PartieResultat;
-  for (let i = 0; i < 10; i += 1) {
-    partie.step({art: 'correctAnswer', buchstabe: fehlendeBuchstaben[i]!});
-    last = partie.step({art: 'celebrateDone'});
-  }
-  const f = finished(last);
-  assert.equal(f.rekordFaehig, true);
-  assert.equal(f.neueBestzeit, undefined);
-});
-
-test('bessere Zeit als vorherige Bestzeit setzt neue Bestzeit exakt gleich der PartSuchzeit', () => {
-  const fehlendeBuchstaben = alphabet.slice(0, 10);
-  const {partie, timer} = makePartie({fehlendeBuchstaben, vorherigeBestzeitMs: 9999});
-  timer.setFixedMs(1234);
-  let last: PartieResultat = {} as PartieResultat;
-  for (let i = 0; i < 10; i += 1) {
-    partie.step({art: 'correctAnswer', buchstabe: fehlendeBuchstaben[i]!});
-    last = partie.step({art: 'celebrateDone'});
-  }
-  const f = finished(last);
-  assert.equal(f.neueBestzeit, 1234);
 });
 
 test('snapshot behält eine funktionierende 1-basierte Rundenanzeige', () => {

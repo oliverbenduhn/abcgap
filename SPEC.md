@@ -8,7 +8,7 @@ Menschen ab etwa acht Jahren fehlt ein kurzes, hochwertig gestaltetes Spiel, mit
 
 „Einer fehlt.“ ist ein responsives, installierbares Offline-Webspiel. In jeder Runde erscheinen 25 der 26 Buchstaben A bis Z als vollständig gefülltes 5×5-Raster. Spielende nennen den fehlenden Buchstaben direkt per Tastatur. Eine Partie besteht aus zehn Runden mit zehn unterschiedlichen fehlenden Buchstaben und wahlweise alphabetischer oder gemischter Anordnung.
 
-Das Spiel misst ausschließlich die aktive Suchzeit, zeigt während der Partie jedoch keinen laufenden Zeitwert. Fehlversuche werden freundlich zurückgewiesen und gezählt. Lokale Bestzeiten gelten nur für fehlerfreie Partien. Die Gestaltung folgt einer hellen, typografischen Editorial-Ästhetik aus warmem Papierweiß, dunkler Tinte und Kobaltblau mit zurückhaltender Bewegung, Klang und Haptik.
+Das Spiel misst ausschließlich die aktive Suchzeit, zeigt während der Partie jedoch keinen laufenden Zeitwert. Fehlversuche werden freundlich zurückgewiesen und gezählt. Eine globale, anonyme Bestenliste führt die schnellsten fehlerfreien Partien je Anordnung. Die Gestaltung folgt einer hellen, typografischen Editorial-Ästhetik aus warmem Papierweiß, dunkler Tinte und Kobaltblau mit zurückhaltender Bewegung, Klang und Haptik.
 
 ## User Stories
 
@@ -45,9 +45,9 @@ Das Spiel misst ausschließlich die aktive Suchzeit, zeigt während der Partie j
 31. Als unterbrochene Person möchte ich, dass die Suchzeit beim Wechsel in den Hintergrund automatisch pausiert, damit eine Benachrichtigung meine Partie nicht verfälscht.
 32. Als zurückkehrende Person möchte ich das Raster zunächst verdeckt sehen und bewusst auf „Weiter“ drücken, damit ich es nicht während der Pause studieren kann.
 33. Als spielende Person möchte ich, dass nur die Zeit zwischen einem vollständig sichtbaren Raster und seiner richtigen Antwort zählt, damit Animationen und Übergänge meine Leistung nicht verfälschen.
-34. Als wiederkehrende Person möchte ich meine Bestzeiten auf demselben Gerät behalten, damit Fortschritt ohne Konto sichtbar bleibt.
+34. Als wiederkehrende Person möchte ich meine Bestzeit in der globalen Bestenliste wiederfinden, damit Fortschritt ohne Konto sichtbar bleibt.
 35. Als wiederkehrende Person möchte ich meine Klang- und Haptikeinstellung behalten, damit ich sie nicht bei jedem Besuch neu setzen muss.
-36. Als datenschutzbewusste Person möchte ich ohne Konto, Backend oder personenbezogene Datenerfassung spielen, damit meine Nutzung privat bleibt.
+36. Als datenschutzbewusste Person möchte ich ohne Konto und ohne personenbezogene Datenerfassung spielen, damit meine Nutzung privat bleibt. Ein leichtgewichtiges FastAPI-Backend speichert ausschließlich freiwillige, namentliche Bestenlisten-Einträge ohne Geräte-IDs, IPs oder Sitzungsbezug (siehe § Architektur-Backend).
 37. Als mobile Person möchte ich das Spiel zum Startbildschirm hinzufügen, damit es sich wie eine eigenständige App öffnen lässt.
 38. Als Person ohne Netzverbindung möchte ich ein bereits geladenes Spiel weiterhin öffnen und spielen, damit es unterwegs verfügbar bleibt.
 39. Als Person mit kurzer Browserunterbrechung möchte ich meine pausierte Partie fortsetzen, damit ein App-Wechsel nicht zum Neustart zwingt.
@@ -67,7 +67,7 @@ Das Spiel misst ausschließlich die aktive Suchzeit, zeigt während der Partie j
 
 ## Implementation Decisions
 
-- Die Anwendung wird als rein clientseitige Single-Page-App mit React 19, TypeScript und Vite umgesetzt. Es gibt keinen Router und kein Backend.
+- Die Spiel-Anwendung selbst ist eine clientseitige Single-Page-App mit React 19, TypeScript und Vite ohne Router. Für die globale Bestenliste existiert zusätzlich ein schlankes FastAPI-Backend (siehe § Architektur-Backend); die Spiellogik bleibt vollständig im Browser.
 - ASTRYX Core stellt zugängliche Oberflächen-, Typografie-, Aktions- und Layoutkomponenten bereit. Das neutrale ASTRYX-Theme bildet die Basis für ein eigenes helles Erscheinungsbild.
 - Die globalen ASTRYX-Reset- und Basisstile werden einmalig am App-Einstieg geladen. Layout und Abstände verwenden ASTRYX-Komponenten sowie Design-Tokens statt roher Layout-Container oder ungebundener Farb- und Pixelwerte.
 - Der sichtbare Produktname lautet „Einer fehlt.“; `abcgap` bleibt lediglich der interne Projektname.
@@ -87,8 +87,8 @@ Das Spiel misst ausschließlich die aktive Suchzeit, zeigt während der Partie j
 - Während einer Partie werden nur aktuelle Runde und Gesamtzahl der Runden angezeigt. Suchzeit und Fehlversuchszahl bleiben bis zum Ergebnis verborgen.
 - Das Verbergen des Dokuments pausiert die Partie automatisch. Bei Rückkehr bleibt das Raster hinter einer Pausefläche verdeckt, bis die spielende Person bewusst fortsetzt.
 - Die Ergebnisansicht zeigt Suchzeit, Fehlversuche, verwendete Auflösungen und gegebenenfalls eine neue Bestzeit. Sie bietet Aktionen zum Wiederholen derselben Anordnung und zum Wechseln der Anordnung.
-- Eine Partie ist nur rekordfähig, wenn sie weder Fehlversuch noch Auflösung enthält. Alphabetische und gemischte Anordnung besitzen getrennte lokale Bestzeiten.
-- Persistiert werden ausschließlich Bestzeiten und die Einstellung für sensorisches Feedback. Laufende Partien, Verläufe, Serien und weitere Statistiken werden nicht gespeichert.
+- Eine Partie ist nur rekordfähig, wenn sie weder Fehlversuch noch Auflösung enthält. Der Server validiert `rekord_faehig` aus `fehlversuche = 0 ∧ aufloesungen = 0` selbst und lehnt andernfalls ab (siehe `backend/app.py`). Alphabetische und gemischte Anordnung besitzen getrennte globale Bestzeiten, die im Backend verwaltet werden.
+- Persistiert werden ausschließlich die Einstellung für sensorisches Feedback und Bestenlisten-Einträge auf dem Server (siehe § Architektur-Backend). Lokale `Bestzeit` je Gerät entfällt; eine unterbrochene Partie wird nicht fortgesetzt.
 - Klang und Haptik sind beim ersten Besuch aktiviert, beginnen jedoch erst nach dem bewussten Start einer Partie. Ein sichtbarer gemeinsamer Schalter deaktiviert beide; nicht unterstützte Haptik wird still toleriert.
 - Die Anwendung wird als installierbare Progressive Web App mit statischem App-Shell-Caching umgesetzt und funktioniert nach dem ersten erfolgreichen Laden offline.
 - Die sichtbare Oberfläche ist in Version 1 ausschließlich deutsch. Alle Oberflächentexte werden zentral gehalten, damit spätere Übersetzungen keine Komponentenstruktur ändern müssen.
@@ -107,7 +107,8 @@ Das Spiel misst ausschließlich die aktive Suchzeit, zeigt während der Partie j
 - Akzeptanztests decken direkte Buchstabeneingabe, Ignorieren anderer Tasten, sofortige Prüfung, Fehlversuche, richtige Antworten, Auflösung und automatische Rundenübergänge ab.
 - Akzeptanztests beweisen die Grenzen der Suchzeit: Start nach sichtbarem Raster, Weiterlaufen nach Fehlversuch und Ausschluss von Pause, Auflösung, Belohnung und Übergang.
 - Akzeptanztests prüfen automatische Pause beim Verbergen, verdeckte Rückkehr und bewusstes Fortsetzen ohne messbaren Zeitverlust.
-- Akzeptanztests prüfen Ergebnisdaten, Rekordfähigkeit, getrennte Bestzeiten je Anordnung, lokale Persistenz und den Ausschluss laufender Partien von der Persistenz.
+- Akzeptanztests prüfen Ergebnisdaten, Rekordfähigkeit, getrennte Bestzeiten je Anordnung, Bestenlisten-Persistenz auf dem Server und den Ausschluss laufender Partien von der Persistenz.
+- Die Bestenliste selbst wird auf zwei Ebenen getestet: `tests/leaderboard.spec.ts` prüft Rendering und Submit-Flow gegen gemockte `/api/*`-Antworten; `tests/api.spec.ts` prüft den Backend-Vertrag gegen eine echte, während des Testlaufs gestartete FastAPI-Instanz (`playwright.api.config.ts`, siehe § Architektur-Backend).
 - Akzeptanztests prüfen Klang-/Haptikschalter anhand des auslösenden Verhaltens und stellen sicher, dass vor dem ersten bewussten Start kein Ton abgespielt wird.
 - Akzeptanztests prüfen Responsive-Verhalten an repräsentativen Smartphone- und Desktop-Viewports ohne horizontales Scrollen oder abgeschnittene Kernaktionen.
 - Akzeptanztests prüfen vollständige Tastaturbedienung, Fokusreihenfolge, zugängliche Namen, Live-Ansagen, nichtfarbliche Rückmeldung und reduzierte Bewegung. Automatisierte Accessibility-Prüfungen ergänzen, ersetzen aber keine konkreten Bedienpfade.
@@ -117,8 +118,8 @@ Das Spiel misst ausschließlich die aktive Suchzeit, zeigt während der Partie j
 
 ## Out of Scope
 
-- Benutzerkonten, Anmeldung, Synchronisation zwischen Geräten oder ein Backend
-- Öffentliche Bestenlisten, soziale Funktionen, Teilen oder Mehrspielermodus
+- Benutzerkonten, Anmeldung, Synchronisation zwischen Geräten
+- Soziale Funktionen, Teilen oder Mehrspielermodus jenseits der anonymen Bestenliste
 - Umlaute, ß, andere Alphabete oder frei konfigurierbare Zeichensätze
 - Weitere Anordnungen, Schwierigkeitsstufen, Rundenzahlen oder Zeitlimits
 - Sichtbarer Countdown oder sichtbare laufende Suchzeit

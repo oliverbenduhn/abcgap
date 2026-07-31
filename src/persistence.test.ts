@@ -31,20 +31,6 @@ beforeEach(() => {
   (globalThis as {localStorage?: Storage}).localStorage = freshStorage();
 });
 
-test('bestTimes.read liefert {} bei leerem Storage', () => {
-  assert.deepEqual(localGameStorage.bestTimes.read(), {});
-});
-
-test('bestTimes roundtrippt beide Anordnungen', () => {
-  localGameStorage.bestTimes.write({alphabetical: 1234, mixed: 5678});
-  assert.deepEqual(localGameStorage.bestTimes.read(), {alphabetical: 1234, mixed: 5678});
-});
-
-test('bestTimes toleriert kaputtes JSON mit Fallback {}', () => {
-  localStorage.setItem(localGameStorage.keys.bestTimes, '{nicht json');
-  assert.deepEqual(localGameStorage.bestTimes.read(), {});
-});
-
 test('sensory.read ist true by default', () => {
   assert.equal(localGameStorage.sensory.read(), true);
 });

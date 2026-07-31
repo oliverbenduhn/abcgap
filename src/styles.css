@@ -79,6 +79,19 @@ body {
   min-height: calc(var(--spacing-12) * 2);
 }
 
+.result-actions {
+  max-width: calc(var(--spacing-12) * 8);
+}
+
+.result-actions button {
+  min-height: calc(var(--spacing-12) * 2);
+}
+
+.reveal-action,
+.abandon-action {
+  min-height: calc(var(--spacing-12) * 1.2);
+}
+
 .feedback {
   color: var(--color-error);
 }
