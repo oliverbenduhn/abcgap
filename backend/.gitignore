@@ -1,0 +1,6 @@
+state/scores.db
+state/scores.db-shm
+state/scores.db-wal
+.venv/
+__pycache__/
+*.pyc
