@@ -17,6 +17,7 @@ import {localGameStorage} from './persistence';
 import {shuffle} from './shuffle';
 import {Leaderboard, type LeaderboardView} from './leaderboard';
 import {fetchLeaderboard, submitScore} from './api';
+import {APP_VERSION} from './version';
 
 const alphabet = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 type GamePhase = 'selection' | 'playing' | 'celebrating' | 'paused' | 'finished';
@@ -190,7 +191,16 @@ export function App() {
       // timer.startRound() lebt im Partie-Modul (zusammen mit der State-Mutation).
     } else if (resultat.phase === 'finished') {
       setSearchTime(resultat.partSuchzeitMs);
-      setIsRecordEligible(resultat.rekordFaehig);
+      // Backend akzeptiert 500–300000 ms (5 Min). Zu langsame Partien sind
+      // zwar spielbar, aber nicht rekordfähig — das submit-Formular wird
+      // dann gar nicht erst angezeigt (gleiche Anzeige wie bei Fehlversuchen).
+      // ponytail: 300_000 wird hier mit backend/app.py:MAX_SUCHZEIT_MS
+      // synchron gehalten; Spec-Bruch wenn driftet.
+      setIsRecordEligible(
+        resultat.rekordFaehig &&
+          resultat.partSuchzeitMs >= 500 &&
+          resultat.partSuchzeitMs <= 300_000,
+      );
       setPhase((currentPhase) => {
         if (currentPhase === 'paused') {
           resumePhase.current = 'finished';
@@ -286,7 +296,12 @@ export function App() {
       if (result.error.kind === 'offline') {
         setSubmitStatus({kind: 'error', message: copy.submit.errorOffline});
       } else if (result.error.kind === 'http' && result.error.status === 422) {
-        setSubmitStatus({kind: 'error', message: copy.submit.error422});
+        setSubmitStatus({
+          kind: 'error',
+          message: result.error.grund
+            ? `Eintrag nicht möglich: ${result.error.grund}`
+            : copy.submit.error422,
+        });
       } else {
         setSubmitStatus({kind: 'error', message: copy.submit.errorNetwork});
       }
@@ -355,6 +370,7 @@ export function App() {
           hasAutoFocus
           isLabelHidden
           label={copy.submit.nameLabel}
+          maxLength={32}
           onChange={setSubmitName}
           placeholder={copy.submit.namePlaceholder}
           size="lg"
@@ -373,6 +389,7 @@ export function App() {
             aria-live="assertive"
             className="submit-error"
             color="secondary"
+            role="alert"
           >
             {errorMessage}
           </Text>
@@ -384,39 +401,73 @@ export function App() {
   return (
     <AppShell
       className="game-shell"
-      contentPadding={4}
+      contentPadding={0}
       height="fill"
       mobileNav={false}
       variant="surface"
     >
-      <VStack
-        className={gridLetters ? 'game-stage is-active' : 'game-stage'}
-        gap={gridLetters ? 3 : 4}
-        hAlign="center"
-        vAlign={gridLetters ? 'start' : 'center'}
-        height="100%"
-      >
-        <Heading level={1} type="display-1" justify="center">
-          {copy.title}
-        </Heading>
-        {!gridLetters ? (
-          <Text type="large" color="secondary" justify="center">
-            {copy.introduction}
-          </Text>
-        ) : null}
-        {!gridLetters && !hasSeenHint ? (
-          <Text className="first-hint" justify="center" weight="bold">
-            {copy.firstHint}
-          </Text>
-        ) : null}
-        <Switch
-          label={copy.sensoryFeedback}
-          onChange={changeSensoryFeedback}
-          value={hasSensoryFeedback}
-        />
+      <div className="page-rail">
+        <header
+          className={
+            gridLetters
+              ? 'masthead masthead--with-round'
+              : 'masthead masthead--selection'
+          }
+        >
+          <div className="masthead-titles">
+            <Heading
+              className="masthead-title"
+              justify="start"
+              level={1}
+              type="display-1"
+            >
+              {copy.title}
+            </Heading>
+            {!gridLetters ? (
+              <>
+                <Text className="masthead-kicker">
+                  {copy.introduction}
+                </Text>
+                {!hasSeenHint ? (
+                  <Text className="first-hint" weight="bold">
+                    {copy.firstHint}
+                  </Text>
+                ) : null}
+              </>
+            ) : null}
+          </div>
+          {gridLetters ? (
+            <Text
+              aria-live="polite"
+              className="round-plaque is-active"
+              type="label"
+              weight="bold"
+            >
+              {copy.round(arrangementLabel, roundIndex)}
+            </Text>
+          ) : (
+            <span aria-hidden className="round-plaque">
+              {'\u00a0'}
+            </span>
+          )}
+        </header>
+
+        <div className="sensory-row">
+          <Switch
+            label={copy.sensoryFeedback}
+            onChange={changeSensoryFeedback}
+            value={hasSensoryFeedback}
+          />
+        </div>
+
         {phase === 'paused' ? (
-          <VStack gap={4} hAlign="center" aria-live="assertive">
-            <Heading level={2} justify="center">
+          <VStack
+            aria-live="assertive"
+            className="pause-card"
+            gap={3}
+            hAlign="center"
+          >
+            <Heading justify="center" level={2}>
               {copy.pause.title}
             </Heading>
             <Text color="secondary" justify="center">
@@ -428,21 +479,51 @@ export function App() {
               size="lg"
               variant="primary"
             />
+            <Button
+              aria-label={copy.game.abandonLabel}
+              className="abandon-action"
+              label={copy.game.abandon}
+              onClick={switchArrangement}
+              size="sm"
+              variant="ghost"
+            />
           </VStack>
         ) : phase === 'finished' ? (
-          <VStack gap={4} hAlign="center" aria-live="polite">
-            <Heading level={2} justify="center">
+          <VStack
+            aria-live="polite"
+            className="result-card"
+            gap={3}
+            hAlign="center"
+          >
+            <Heading justify="center" level={2}>
               {copy.result.title}
             </Heading>
-            <Text type="large" hasTabularNumbers>
-              {copy.result.failedAttempts(fehlversuche)}
-            </Text>
-            <Text type="large" hasTabularNumbers>
-              {copy.result.revelations(aufloesungen)}
-            </Text>
-            <Text type="large" hasTabularNumbers>
-              {copy.result.searchTime(formatTime(searchTime))}
-            </Text>
+            <dl className="result-stats">
+              <Text
+                className="result-stat"
+                hasTabularNumbers
+                type="large"
+                weight="semibold"
+              >
+                <span className="result-stat-label">{`Fehlversuche: ${fehlversuche}`}</span>
+              </Text>
+              <Text
+                className="result-stat"
+                hasTabularNumbers
+                type="large"
+                weight="semibold"
+              >
+                <span className="result-stat-label">{`Auflösungen: ${aufloesungen}`}</span>
+              </Text>
+              <Text
+                className="result-stat"
+                hasTabularNumbers
+                type="large"
+                weight="semibold"
+              >
+                <span className="result-stat-label">{`Suchzeit: ${formatTime(searchTime)}`}</span>
+              </Text>
+            </dl>
             {renderSubmitBlock()}
             <Grid className="result-actions" columns={2} gap={3} width="100%">
               <Button
@@ -461,67 +542,93 @@ export function App() {
           </VStack>
         ) : gridLetters ? (
           <VStack gap={3} hAlign="center" width="100%">
-            <Text type="label" weight="bold" aria-live="polite">
-              {copy.round(arrangementLabel, roundIndex)}
-            </Text>
-            <Center className="grid-frame" width="100%">
-              <Grid
-                aria-label={copy.gridLabel}
-                className={
-                  isCelebrating ? 'letter-grid is-celebrating' : 'letter-grid'
-                }
-                columns={5}
-                gap={2}
-                role="list"
-                width="100%"
-              >
-                {gridLetters.map((letter) => (
-                  <Center className="letter-card" key={letter} role="listitem">
-                    <Text className="letter" weight="bold">
-                      {letter}
-                    </Text>
-                  </Center>
-                ))}
-              </Grid>
-              {isCelebrating && fehlenderBuchstabe ? (
-                <Center
-                  aria-label={copy.answer.reward(fehlenderBuchstabe)}
-                  className="reward-card"
-                  role="status"
+            <Center className="specimen-stage" width="100%">
+              <Center className="grid-frame" width="100%">
+                <Grid
+                  aria-label={copy.gridLabel}
+                  className={
+                    isCelebrating
+                      ? 'letter-grid is-celebrating'
+                      : 'letter-grid'
+                  }
+                  columns={5}
+                  gap={2}
+                  role="list"
+                  width="100%"
                 >
-                  <Heading aria-hidden className="reward-letter" level={2}>
-                    {fehlenderBuchstabe}
-                  </Heading>
-                </Center>
-              ) : null}
+                  {gridLetters.map((letter) => (
+                    <Center
+                      className="letter-card"
+                      key={letter}
+                      role="listitem"
+                    >
+                      <Text className="letter" weight="bold">
+                        {letter}
+                      </Text>
+                    </Center>
+                  ))}
+                </Grid>
+                {isCelebrating && fehlenderBuchstabe ? (
+                  <Center
+                    aria-label={copy.answer.reward(fehlenderBuchstabe)}
+                    className="reward-card"
+                    role="status"
+                  >
+                    <Heading
+                      aria-hidden
+                      className="reward-letter"
+                      level={2}
+                    >
+                      {fehlenderBuchstabe}
+                    </Heading>
+                  </Center>
+                ) : null}
+              </Center>
             </Center>
-            <TextInput
-              key={roundIndex}
-              hasAutoFocus
-              label={copy.answer.label}
-              onChange={handleAnswerChange}
-              placeholder={copy.answer.placeholder}
-              size="lg"
-              value=""
-            />
-            <Button
-              className="reveal-action"
-              isDisabled={isCelebrating}
-              label={copy.answer.reveal}
-              onClick={revealSolution}
-              size="sm"
-              variant="ghost"
-            />
-            <Text
-              aria-live={isCelebrating ? 'off' : 'assertive'}
-              className={isCelebrating ? 'feedback is-success' : 'feedback'}
-              weight="bold"
-            >
-              {feedback || '\u00a0'}
-            </Text>
+            <div className="response">
+              <TextInput
+                key={roundIndex}
+                hasAutoFocus
+                className="response-input"
+                label={copy.answer.label}
+                onChange={handleAnswerChange}
+                placeholder={copy.answer.placeholder}
+                size="lg"
+                value=""
+              />
+              <Button
+                className="reveal-action"
+                isDisabled={isCelebrating}
+                label={copy.answer.reveal}
+                onClick={revealSolution}
+                size="sm"
+                variant="ghost"
+              />
+              <Button
+                aria-label={copy.game.abandonLabel}
+                className="abandon-action"
+                isDisabled={isCelebrating}
+                label={copy.game.abandon}
+                onClick={switchArrangement}
+                size="sm"
+                variant="ghost"
+              />
+              <Text
+                aria-live={isCelebrating ? 'off' : 'assertive'}
+                className={isCelebrating ? 'feedback is-success' : 'feedback'}
+                weight="bold"
+              >
+                {feedback || '\u00a0'}
+              </Text>
+            </div>
           </VStack>
         ) : (
-          <Grid className="arrangement-grid" columns={2} gap={3} width="100%">
+          <Grid
+            className="arrangement-grid"
+            columns={2}
+            gap={3}
+            width="100%"
+          >
             <Button
               label={copy.arrangements.alphabetical}
               onClick={() => startGame('alphabetical')}
@@ -536,10 +643,12 @@ export function App() {
             />
           </Grid>
         )}
+
         {!gridLetters ? (
           <Leaderboard loadError={leaderboardError} view={leaderboard} />
         ) : null}
-        <HStack as="footer" gap={4} hAlign="center" paddingBlock={1}>
+
+        <footer className="colophon">
           <Link
             hasUnderline
             href={copy.legal.imprint.href}
@@ -556,8 +665,15 @@ export function App() {
           >
             {copy.legal.privacy.label}
           </Link>
-        </HStack>
-      </VStack>
+          <Text
+            aria-label={`Version ${APP_VERSION}`}
+            className="colophon-version"
+            color="secondary"
+          >
+            {`v${APP_VERSION}`}
+          </Text>
+        </footer>
+      </div>
     </AppShell>
   );
 }

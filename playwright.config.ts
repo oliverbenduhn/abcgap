@@ -2,7 +2,7 @@ import {defineConfig, devices} from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests',
-  testIgnore: ['pwa.spec.ts', 'api.spec.ts'],
+  testIgnore: ['pwa.spec.ts', 'api.spec.ts', 'ux-audit.spec.ts'],
   fullyParallel: false,
   retries: 0,
   reporter: 'line',

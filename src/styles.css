@@ -1,69 +1,209 @@
+/* Hallmark · macrostructure: Letter Cabinet · genre: editorial · theme: locked-existing
+ *   (paper #f5f0e6 · ink #171916 · kobaltblau #1d3f9f · display Newsreader ·
+ *    body Atkinson Hyperlegible Next — keine Token-Erfindung, alle Werte aus dem
+ *    generierten neutralTheme.ts, nie rohe Hex/OKLCH inline.)
+ * Nav: N1a (legal-only inline links) · Footer: Ft2 (colophon strip)
+ * Pre-emit critique: P5 H4 E5 S5 R5 V5
+ * Sections (DOM order): masthead · specimen (5×5) · response (input/feedback) ·
+ *   ledger (leaderboard) · colophon (legal). One page, one rhythm.
+ */
+
 :root {
   color-scheme: light;
 }
 
+html,
 body {
   background: var(--color-background-body);
-  margin: var(--spacing-0);
+  margin: 0;
+  /* gate 34 — no horizontal scroll, ever */
+  overflow-x: clip;
 }
 
+/* Die Shell ist absichtlich unsichtbar: das Papier ist die Shell. ---------------- */
 .game-shell {
   background: var(--color-background-body);
+  display: block;
+  min-height: 100dvh;
 }
 
-.game-stage {
+/* Eine zentrale „page rail" mit redaktionellem Tiefenmaß:
+   - max-width hält Lesbarkeit (Rem-Typografie)
+   - Innenabstand wächst zum Rand, nicht umgekehrt (editorialer Atem)            */
+.page-rail {
   margin-inline: auto;
-  max-width: calc(var(--spacing-12) * 12);
+  max-width: calc(var(--spacing-12) * 9);
+  padding-block: var(--spacing-8);
+  padding-inline: var(--spacing-4);
 }
 
-.game-stage > h1 {
-  color: var(--color-accent);
+@media (min-width: 768px) {
+  .page-rail {
+    padding-block: var(--spacing-10);
+    padding-inline: var(--spacing-6);
+  }
 }
 
-.game-stage.is-active > h1 {
-  font-size: var(--font-size-2xl);
+/* ============================== MASTHEAD ====================================== */
+/* Titelseite-Stempel: Serif-Headline + Bildunterschrift in Body.
+   Der Display-1 (Newsreader) wird hier bewusst groß gesetzt — kurze Headline
+   „Einer fehlt." (< 7 Wörter), also kein size-by-length-Problem.               */
+
+.masthead {
+  align-items: end;
+  border-bottom: var(--border-width) solid var(--color-border-emphasized);
+  display: grid;
+  gap: var(--spacing-2);
+  margin-block-end: var(--spacing-6);
+  padding-block-end: var(--spacing-4);
 }
 
-.first-hint {
+@media (min-width: 768px) {
+  .masthead {
+    align-items: end;
+    column-gap: var(--spacing-6);
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.masthead-titles {
+  display: grid;
+  gap: var(--spacing-2);
+  min-width: 0;
+}
+
+.masthead-title {
+  /* H1 wird im DOM aus einem <Heading type="display-1"> gerendert; das
+     Token `--text-display-1-size` kommt aus dem generierten Theme.
+     Kobaltblau bleibt dem Reward-Moment vorbehalten (gate: accent-scarcity) —
+     der Titel steht in Tinte, damit der gefundene Buchstabe der einzige
+     blaue Akzent auf der Seite ist. */
+  color: var(--color-text-primary);
+  font-style: normal;
+  margin: 0;
+}
+
+.masthead-kicker {
+  /* redaktionelle Bildunterschrift: Body-Familie, secondary tone, max 60 Zeichen */
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-body);
+  font-size: var(--text-supporting-size);
+  letter-spacing: 0.01em;
+  margin: 0;
+}
+
+/* Runde-Anzeige ist im aktiven Zustand die einzige sichtbare Metadatenzeile.
+   Sie sitzt im selben Masthead-Block, aber rechts — nicht zentriert.            */
+
+.round-plaque {
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-body);
+  font-size: var(--text-label-size);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.round-plaque.is-active {
   color: var(--color-text-primary);
 }
 
+/* ============================== SPECIMEN ====================================== */
+/* Das 5×5-Raster ist die „specimen card" — die physische Karteikarte des Alphabets.
+   Eigener Frame, eigene Schatten, eigene Hover-Poesie.                             */
+
+.specimen-stage {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
 .grid-frame {
+  background: var(--color-background-card);
+  border: var(--border-width) solid var(--color-border-emphasized);
+  border-radius: var(--radius-page);
+  box-shadow: var(--shadow-low);
   max-width: calc(var(--spacing-12) * 10);
+  padding: var(--spacing-3);
   position: relative;
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .grid-frame {
+    padding: var(--spacing-4);
+  }
 }
 
 .letter-grid {
   aspect-ratio: 1;
+  min-height: 0;
+  width: 100% !important;
 }
 
+/* Karteikarte: Papier-erhaben, dünne Linie, weicher Schatten.
+   Hover: hebt sich um 1px + verstärkt Schatten (kein Layout-Shift, transform-only). */
 .letter-card {
   align-items: center;
   background: var(--color-background-card);
   border: var(--border-width) solid var(--color-border-emphasized);
   border-radius: var(--radius-container);
+  box-shadow: var(--shadow-low);
   display: flex;
   justify-content: center;
-  min-width: var(--spacing-0);
-  box-shadow: var(--shadow-low);
-  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+  min-height: 0;
+  min-width: 0;
+  transition:
+    transform var(--transition-fast) var(--ease-out, ease-out),
+    box-shadow var(--transition-fast) var(--ease-out, ease-out),
+    border-color var(--transition-fast) var(--ease-out, ease-out);
 }
 
 .letter {
+  color: var(--color-icon-primary);
   font-size: var(--font-size-3xl);
+  line-height: 1;
 }
 
+@media (min-width: 768px) {
+  .letter {
+    font-size: var(--font-size-4xl);
+  }
+}
+
+.letter-card:hover {
+  /* Hover bleibt neutral (Tinte statt Kobaltblau) — der Akzent ist dem
+     Reward-Moment vorbehalten, damit er dort mehr Gewicht trägt. */
+  border-color: var(--color-text-primary);
+  box-shadow: var(--shadow-med);
+  transform: translateY(-1px);
+}
+
+/* Belohnungsmoment: identische Karte, aber Akzent-Rahmen + Akzent-Buchstabe.
+   Liegt absolut im grid-frame, sodass kein Layout-Shift entsteht (gate: CLS < 0.05).
+   „lift" = Karte fährt 1px zurück statt hoch — das ist der „abgesetzte Stempel".  */
 .letter-grid.is-celebrating .letter-card {
   transform: translateY(var(--spacing-1));
 }
 
+/* Stempel statt Verdeckung: die Karte deckt nur die Mitte ab, das Raster
+   bleibt ringsum sichtbar — die Karteikarten-Metapher hält auch im
+   Belohnungsmoment. Kobaltblau ist hier bewusst konzentriert: der einzige
+   blaue Akzent im ganzen UI. */
 .reward-card {
+  align-items: center;
+  aspect-ratio: 1;
   background: var(--color-background-card);
   border: var(--border-width) solid var(--color-accent);
   border-radius: var(--radius-page);
   box-shadow: var(--shadow-high);
-  inset: var(--spacing-6);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  margin: auto;
+  padding: var(--spacing-4);
   position: absolute;
+  width: 42%;
 }
 
 .reward-letter {
@@ -71,44 +211,348 @@ body {
   font-size: var(--font-size-4xl);
 }
 
-.arrangement-grid {
+/* ============================== RESPONSE ====================================== */
+/* Unterhalb des Rasters: Antwort-Eingabe + Feedback-Zeile + Reveal-Aktion.
+   Auf dem Smartphone steckt hier die einzige Tastatur-Schnittstelle.             */
+
+.response {
+  align-items: center;
+  display: grid;
+  gap: var(--spacing-3);
+  margin-block-start: var(--spacing-6);
+  width: 100%;
+}
+
+.response-input {
   max-width: calc(var(--spacing-12) * 8);
+  width: 100%;
+}
+
+/* Feedback-Zeile ist immer vorhanden, immer gleich hoch (NBSP-Reserve), damit
+   ein leerer / voller / Erfolgszustand keinen CLS verursacht.                    */
+.feedback {
+  color: var(--color-error);
+  font-family: var(--font-family-body);
+  font-size: var(--text-supporting-size);
+  font-weight: var(--font-weight-semibold);
+  min-height: calc(var(--spacing-12) * 0.9);
+}
+
+/* Absichtlich nicht groß/farbig: der Reward-Stempel im Raster ist der
+   primäre Erfolgskanal, dieser Text ergänzt nur (unterscheidet gefunden/
+   aufgelöst) und tritt deshalb zurück statt die Stempel-Aussage zu wiederholen. */
+.feedback.is-success {
+  color: var(--color-text-secondary);
+}
+
+.feedback.is-revealed {
+  color: var(--color-text-primary);
+}
+
+/* Reveal- und Fehlversuchs-Aktion sind Ghost-Buttons — sie sollen zurücktreten,
+   aber der Tap-Bereich muss ≥44px bleiben.                                       */
+.reveal-action {
+  align-self: flex-start;
+  min-height: calc(var(--spacing-12) * 1.2);
+  padding-inline: var(--spacing-3);
+}
+
+/* ============================== SELECTION ===================================== */
+/* Vor der ersten Runde: zwei Anordnungs-Auswahlflächen + Leaderboard direkt darunter.
+   Die Auswahl ist die einzige Stelle, an der zwei gleichwertige große Buttons
+   nebeneinanderstehen. Hier wird Ft2-Layout auch sichtbar (s.u.).                 */
+
+.arrangement-grid {
+  max-width: calc(var(--spacing-12) * 9);
 }
 
 .arrangement-grid button {
   min-height: calc(var(--spacing-12) * 2);
 }
 
+/* Hinweis- und Intro-Zeile vor der ersten Runde — sitzt im Masthead-Rhythmus.     */
+.intro-line {
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-body);
+  font-size: var(--text-large-size);
+  margin: 0;
+}
+
+.first-hint {
+  color: var(--color-text-primary);
+  font-family: var(--font-family-body);
+  font-weight: var(--font-weight-semibold);
+  margin: 0;
+}
+
+/* Klang/Haptik-Schalter: eigene ruhige Reihe zwischen Masthead und Hauptaktion,
+   rechtsbündig in der page-rail, mit Atem nach unten. Auf Mobile unter dem
+   Masthead; auf Desktop visuell verankert durch die gleiche Spaltenstruktur.    */
+
+/* Keine eigene Trennlinie: die Masthead-Border darüber ist die einzige
+   strukturelle Trennung in diesem Bereich. Die Reihe ist eine sekundäre
+   Einstellung, kein eigener Seitenabschnitt — sie soll nicht danach aussehen.
+   ponytail: min-height = 44px garantiert ein WCAG-konformes Touch-Target
+   für den Switch, dessen Track aus dem Design-System nur ~24px hoch ist.
+   Ohne diese Reserve ist der Click-Hit-Bereich auf Mobile zu klein. */
+.sensory-row {
+  align-items: stretch;
+  display: flex;
+  justify-content: flex-end;
+  margin-block-end: var(--spacing-4);
+  min-height: 44px;
+}
+
+/* Label und Switch-Field füllen die Reihe, damit der Klick-Hit-Bereich die
+   vollen 44px nutzt. Das innere Switch-Visuelle bleibt 24px, der Klick-Puffer
+   liegt aber auf dem Eltern-Element. */
+.sensory-row .astryx-switch-field,
+.sensory-row .astryx-field-label {
+  align-items: center;
+  display: flex;
+  min-height: 44px;
+}
+
+/* ============================== PAUSE & RESULT ================================= */
+
+.pause-card,
+.result-card {
+  align-items: center;
+  background: var(--color-background-card);
+  border: var(--border-width) solid var(--color-border-emphasized);
+  border-radius: var(--radius-container);
+  box-shadow: var(--shadow-low);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin-inline: auto;
+  max-width: calc(var(--spacing-12) * 9);
+  padding: var(--spacing-6);
+  width: 100%;
+}
+
+/* ponytail: Selection, Pause und Result-Card teilen sich eine identische
+   min-height. Damit bleibt der vertikale Slot zwischen Masthead und
+   Leaderboard beim Phasen-Swap stabil — kein Layout-Shift beim
+   finished→selection-Sprung (vorher ~0.27 CLS).
+   ponytail: specimen-stage (das Playing-Raster) bekommt KEINE min-height —
+   das AppShell height="fill" verträgt sich nicht mit reserviertem Layout,
+   und beim Raster ist eh nichts drunter, was springen würde.
+   410px = empirisch ermittelter Wert (Pixel 7 Viewport 915px minus
+   Masthead+Sensory+Leaderboard-Header+Section-Title+3 Zeilen ≈ 19px Puffer).
+   Bei zusätzlichen Result-Inhalten den Wert nachmessen oder per
+   `grid-template-rows` ersetzen. */
+.pause-card,
+.result-card,
+.arrangement-grid {
+  min-height: 410px;
+}
+
+/* Ergebnis-Plakette: Liste mit Tabular-Numbers, ein dezenter Trenner zwischen
+   den Metazeilen. */
+.result-stats {
+  border-block-start: var(--border-width) solid var(--color-border);
+  display: grid;
+  gap: var(--spacing-2);
+  margin-block-start: var(--spacing-3);
+  padding-block-start: var(--spacing-3);
+  width: 100%;
+}
+
+.result-stat {
+  color: var(--color-text-primary);
+  display: block;
+  font-family: var(--font-family-body);
+  font-size: var(--text-large-size);
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+
+.result-stat-label {
+  color: var(--color-text-secondary);
+}
+
+/* ponytail: Ghost-Buttons in size="sm" sind ~28px hoch und damit unter dem
+   WCAG-Mindest-Touch-Target (44px). Diese Regel erzwingt das Minimum global
+   für die sekundären Aktionen im Antwortbereich + im Pause-Screen. */
+.response .reveal-action,
+.response .abandon-action,
+.pause-card .abandon-action {
+  min-height: 44px;
+}
+
+/* Submit-Block liegt unter der Plakette. */
+.submit-form {
+  width: 100%;
+}
+
+.submit-not-eligible,
+.submit-success,
+.submit-error {
+  font-family: var(--font-family-body);
+  font-size: var(--text-body-size);
+}
+
+.submit-success {
+  color: var(--color-success);
+}
+
+.submit-error {
+  color: var(--color-error);
+}
+
 .result-actions {
   max-width: calc(var(--spacing-12) * 8);
+  width: 100%;
 }
 
 .result-actions button {
   min-height: calc(var(--spacing-12) * 2);
 }
 
-.reveal-action,
-.abandon-action {
-  min-height: calc(var(--spacing-12) * 1.2);
+/* ============================== LEDGER ======================================== */
+/* Leaderboard ist ein typografisches „Schnittbuch" — kein Grid von Badges.
+   Rubrik-Überschriften (H3) sind klein, aber roman; jede Zeile ist eine
+   typesetzte Tabellenzeile in Body-Schrift.                                       */
+
+.ledger {
+  border-block-start: var(--border-width) solid var(--color-border-emphasized);
+  margin-block-start: var(--spacing-10);
+  padding-block-start: var(--spacing-6);
 }
 
-.feedback {
-  color: var(--color-error);
+.ledger-title {
+  color: var(--color-text-primary);
+  font-family: var(--font-family-heading);
+  font-size: var(--text-heading-2-size);
+  margin: 0;
 }
 
-.feedback.is-success {
-  color: var(--color-success);
-  font-size: var(--font-size-2xl);
+.ledger-section + .ledger-section {
+  margin-block-start: var(--spacing-6);
 }
 
-.new-best {
-  color: var(--color-accent);
+.ledger-section-title {
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-heading);
+  font-size: var(--text-heading-3-size);
+  margin: 0;
 }
+
+.ledger-empty {
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-body);
+  font-size: var(--text-body-size);
+}
+
+.ledger-rows {
+  display: grid;
+  font-family: var(--font-family-body);
+  font-size: var(--text-body-size);
+  font-variant-numeric: tabular-nums;
+  gap: var(--spacing-1);
+  margin-block-start: var(--spacing-2);
+}
+
+.ledger-row {
+  border-block-end: var(--border-width) solid var(--color-border);
+  color: var(--color-text-primary);
+  display: grid;
+  gap: var(--spacing-3);
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  padding-block: var(--spacing-1);
+}
+
+.ledger-row-rank {
+  color: var(--color-text-secondary);
+}
+
+.ledger-row-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ledger-row-time {
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Mobile: gleiches Layout, aber etwas mehr Atem. */
+@media (max-width: 414px) {
+  .ledger-row {
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+  }
+}
+
+/* ============================== COLOPHON ====================================== */
+/* Ft2 — kleines Schlussstück: zwei Links + Impressum-Stempel. Einzeilig, zentriert.
+   Inline-Padding sorgt für Tap-Bereich ≥44px, ohne die Typografie zu vergrößern.   */
+.colophon {
+  align-items: center;
+  color: var(--color-text-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  font-family: var(--font-family-body);
+  font-size: var(--text-supporting-size);
+  gap: var(--spacing-3);
+  justify-content: center;
+  margin-block-start: var(--spacing-10);
+  padding-block-start: var(--spacing-4);
+}
+
+.colophon a {
+  color: var(--color-text-secondary);
+  /* Tap-Target: 44px Mindesthöhe, ohne Schriftgröße anzufassen */
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--spacing-12) * 1.1);
+  padding-inline: var(--spacing-2);
+}
+
+.colophon a:hover {
+  color: var(--color-text-primary);
+}
+
+/* Versions-Anzeige im Footer: bewusst eine Stufe unauffälliger als die Links,
+ * damit sie nicht mit der eigentlichen Fußzeile konkurriert. Wer genauer
+ * hinschaut, sieht sofort, was deployed ist (Hilfe gegen "läuft das hier?"). */
+.colophon-version {
+  font-family: var(--font-family-body);
+  font-size: var(--text-supporting-size);
+  letter-spacing: 0.04em;
+  opacity: 0.55;
+}
+
+/* ============================== REDUCED MOTION ================================ */
+/* Animationen sind im Original ausschließlich transform/opacity. Hier der
+   defensive Pfad — prefers-reduced-motion kollabiert auf State-Wechsel ohne
+   Bewegung, max 150ms Opacity-Crossfade (gate: rmotion).                          */
 
 @media (prefers-reduced-motion: reduce) {
   .letter-card,
-  .feedback {
+  .reward-card,
+  .feedback,
+  .ledger-row,
+  .colophon a {
     animation: none;
-    transition: none;
+    transition: opacity 150ms linear;
   }
+
+  .letter-card:hover {
+    transform: none;
+  }
+
+  .letter-grid.is-celebrating .letter-card {
+    transform: none;
+  }
+}
+
+/* ============================== FOCUS ========================================= */
+/* :focus-visible — Ring auf jedem interaktiven Element, ≥3:1 Kontrast
+   (Akzent Kobaltblau auf Papier ist ~9:1). Kein animierter Ring (gate: focus).    */
+
+:where(button, a, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }

@@ -5,6 +5,11 @@ export const copy = {
   introduction: '25 Buchstaben sind da. Einer fehlt.',
   firstHint: 'Tippe den fehlenden Buchstaben.',
   sensoryFeedback: 'Klang und Haptik',
+  game: {
+    // Mid-Game-Abbruch: führt zur Auswahl zurück, ohne die laufende Partie zu werten.
+    abandon: 'Abbrechen',
+    abandonLabel: 'Partie abbrechen und zur Auswahl zurückkehren',
+  },
   legal: {
     imprint: {
       label: 'Impressum',
