@@ -1,10 +1,8 @@
 // Bestenliste-Render-Prototype: zwei Sektionen mit Top-10 je Anordnung.
 // Reine Präsentation — Daten werden per Prop reingereicht, kein Fetch hier.
 // ponytail: Datenquelle wird erst nach #5 (Submit-Flow) angeschlossen.
-import {Grid} from '@astryxdesign/core/Grid';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
-import {VStack} from '@astryxdesign/core/VStack';
 import {copy} from './copy';
 
 export type LeaderboardEntry = {
@@ -35,39 +33,37 @@ function BoardSection({
 }) {
   const top = entries.slice(0, TOP_N);
   return (
-    <VStack gap={1} hAlign="start" width="100%">
-      <Heading level={3}>{arrangementLabel}</Heading>
+    <section className="ledger-section">
+      <Heading className="ledger-section-title" level={3}>
+        {arrangementLabel}
+      </Heading>
       {top.length === 0 ? (
-        <Text color="secondary">{copy.leaderboard.empty}</Text>
+        <Text className="ledger-empty" color="secondary">
+          {copy.leaderboard.empty}
+        </Text>
       ) : (
-        <Grid
+        <ol
           aria-label={`Bestenliste ${arrangementLabel}`}
-          className="leaderboard-rows"
-          columns={3}
-          gap={1}
-          width="100%"
+          className="ledger-rows"
         >
           {top.map((entry, idx) => {
             const rank = idx + 1;
-            const text = copy.leaderboard.row(
-              rank,
-              entry.name,
-              formatTime(entry.suchzeitMs),
-            );
+            const time = formatTime(entry.suchzeitMs);
             return (
-              <Text
+              <li
                 key={`${rank}-${entry.name}-${idx}`}
-                className="leaderboard-row"
-                hasTabularNumbers
+                className="ledger-row"
                 role="listitem"
               >
-                {text}
-              </Text>
+                <span className="ledger-row-rank">{`${rank}.`}</span>
+                <span className="ledger-row-name">{` ${entry.name}`}</span>
+                <span className="ledger-row-time">{` · ${time}`}</span>
+              </li>
             );
           })}
-        </Grid>
+        </ol>
       )}
-    </VStack>
+    </section>
   );
 }
 
@@ -91,18 +87,15 @@ export function Leaderboard({
       <BoardSection arrangementLabel={arrangementLabel} entries={entries} />
     );
   return (
-    <VStack
+    <section
       aria-label={copy.leaderboard.title}
-      className="leaderboard"
-      gap={3}
-      hAlign="center"
-      width="100%"
+      className="ledger"
     >
-      <Heading level={2} justify="center">
+      <Heading className="ledger-title" level={2}>
         {copy.leaderboard.title}
       </Heading>
       {renderSection(copy.arrangements.alphabetical, view.alphabetical)}
       {renderSection(copy.arrangements.mixed, view.mixed)}
-    </VStack>
+    </section>
   );
 }
