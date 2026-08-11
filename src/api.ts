@@ -40,8 +40,20 @@ async function fetchJson<T>(
     if (!response.ok) {
       let grund: string | undefined;
       try {
-        const body = (await response.json()) as {detail?: {grund?: string}};
-        grund = body.detail?.grund;
+        // Backend hat zwei 422-Formen: unsere eigene {detail:{grund}}
+        // (nicht_rekordfaehig / serverfehler) und FastAPIs pydantic-default
+        // {detail:[{loc,msg,...}]} (Name zu lang, Zeit außerhalb 500–300000 ms).
+        // Beide parsen, damit die UI dem User den echten Grund zeigt statt
+        // nur "Eintrag nicht möglich".
+        const body = (await response.json()) as
+          | {detail?: {grund?: string} | Array<{msg?: string; loc?: unknown[]}>}
+          | undefined;
+        const detail = body?.detail;
+        if (detail && !Array.isArray(detail) && detail.grund) {
+          grund = detail.grund;
+        } else if (Array.isArray(detail) && detail[0]?.msg) {
+          grund = detail[0].msg;
+        }
       } catch {
         // Antwort war kein JSON — wir melden nur den Status.
       }

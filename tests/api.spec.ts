@@ -105,10 +105,10 @@ test('POST lehnt Eintrag unter 500 ms ab', async () => {
   await api.dispose();
 });
 
-test('POST lehnt Eintrag über 60000 ms ab', async () => {
+test('POST lehnt Eintrag über 300000 ms ab', async () => {
   const api = await request.newContext({baseURL: BASE});
   const res = await api.post('/api/scores', {
-    data: validPayload({suchzeit_ms: 90_000}),
+    data: validPayload({suchzeit_ms: 350_000}),
   });
   expect(res.status()).toBe(422);
   await api.dispose();

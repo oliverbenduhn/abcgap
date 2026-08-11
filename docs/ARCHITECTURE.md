@@ -67,10 +67,10 @@ Ein leichtgewichtiges FastAPI-Backend (`backend/app.py`, Python 3.12, uvicorn) v
 
 | Endpoint | Request | Antwort |
 |---|---|---|
-| `POST /api/scores` | `{name, anordnung, suchzeit_ms, fehlversuche, aufloesungen}` | 201 `{ok, id, rang, ist_in_top_10}`; 422 `{detail: {ok: false, grund}}` bei ungültigem Submit (z. B. `fehlversuche/aufloesungen > 0`, Zeit außerhalb 500–60000 ms); 503 bei Server-Fehler |
+| `POST /api/scores` | `{name, anordnung, suchzeit_ms, fehlversuche, aufloesungen}` | 201 `{ok, id, rang, ist_in_top_10}`; 422 `{detail: {ok: false, grund}}` bei ungültigem Submit (z. B. `fehlversuche/aufloesungen > 0`, Zeit außerhalb 500–300000 ms); 503 bei Server-Fehler |
 | `GET /api/leaderboard/{anordnung}` | `anordnung` ∈ `{alphabetical, mixed}` | 200 `{entries: [{name, suchzeit_ms}, …]}`, maximal 10 Einträge, sortiert nach `(suchzeit_ms ASC, posted_at ASC)` |
 
-Server-seitige Validierung: `rekord_faehig` wird aus den rohen Zählern (`fehlversuche = 0 ∧ aufloesungen = 0`) neu geprüft, nicht aus einem vom Client gesendeten Bit übernommen. `CHECK`-Constraints im Schema erzwingen Namenslänge (1–32), gültige `anordnung`-Werte und den Zeitrahmen 500–60000 ms.
+Server-seitige Validierung: `rekord_faehig` wird aus den rohen Zählern (`fehlversuche = 0 ∧ aufloesungen = 0`) neu geprüft, nicht aus einem vom Client gesendeten Bit übernommen. `CHECK`-Constraints im Schema erzwingen Namenslänge (1–32), gültige `anordnung`-Werte und den Zeitrahmen 500–300000 ms (5 Min Obergrenze).
 
 Frontend spricht das Backend ausschließlich relativ über `/api/*` an (`src/api.ts`); ein Reverse-Proxy routet auf Port 2627. Deployment: systemd-Unit `abcgap-api.service` unter `deploy/`, dokumentiert in `backend/README.md`.
 

@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 # Falls driftet, ist es ein Spec-Bruch, nicht ein „Update diese Datei"-Fall.
 ROUNDS_PER_GAME = 10
 MIN_SUCHZEIT_MS = 500
-MAX_SUCHZEIT_MS = 60_000
+MAX_SUCHZEIT_MS = 300_000
 TOP_N = 10
 ARRANGEMENTS = Literal["alphabetical", "mixed"]
 DB_PATH = Path(os.environ.get("ABCGAP_DB_PATH", str(Path(__file__).parent / "state" / "scores.db")))
@@ -80,7 +80,7 @@ def _startup() -> None:
               id              INTEGER PRIMARY KEY AUTOINCREMENT,
               name            TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 32),
               anordnung       TEXT    NOT NULL CHECK (anordnung IN ('alphabetical', 'mixed')),
-              suchzeit_ms     INTEGER NOT NULL CHECK (suchzeit_ms BETWEEN 500 AND 60000),
+              suchzeit_ms     INTEGER NOT NULL CHECK (suchzeit_ms BETWEEN 500 AND 300000),
               fehlversuche    INTEGER NOT NULL CHECK (fehlversuche    BETWEEN 0 AND 10),
               aufloesungen    INTEGER NOT NULL CHECK (aufloesungen    BETWEEN 0 AND 10),
               posted_at       TEXT    NOT NULL DEFAULT (datetime('now')),
